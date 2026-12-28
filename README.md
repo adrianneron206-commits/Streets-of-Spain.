@@ -31,3 +31,110 @@ El juego tendrá gráficos 2D, personajes animados y escenarios laterales con mo
 ## Objetivo del proyecto
 
 Desarrollar un videojuego completo y divertido que combine la jugabilidad clásica de los Beat 'em Up con una ambientación humorística inspirada en lugares, personajes y situaciones de España: una aventura callejera con personalidad propia.
+
+## Guía del repositorio
+
+El proyecto está dividido en carpetas para mantener separados los recursos, el código, los niveles, la documentación y las pruebas.
+
+### Archivos principales
+
+| Archivo | Función |
+| --- | --- |
+| `main.py` | Punto de entrada que iniciará y ejecutará el videojuego. |
+| `config.py` | Configuración general, como resolución, FPS y título. |
+| `requirements.txt` | Dependencias necesarias para ejecutar el proyecto. |
+| `README.md` | Descripción del juego y guía del repositorio. |
+| `.gitignore` | Archivos y carpetas que Git debe ignorar. |
+
+### Recursos: `assets/`
+
+Contiene los recursos visuales y sonoros del videojuego:
+
+- `images/player/`: sprites del protagonista, organizados por animación: `idle/`, `walk/`, `run/`, `attack/`, `damage/` y `death/`.
+- `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
+- `images/twins/`: recursos de los dos gemelos.
+- `images/bosses/`: recursos de los jefes finales.
+- `images/backgrounds/`: fondos para calles, pueblos, bares e interiores.
+- `images/objects/`: armas, comida y decoración.
+- `images/effects/`: efectos visuales de golpes y habilidades.
+- `images/ui/`: elementos de la interfaz.
+- `images/menus/`: recursos visuales de los menús.
+- `sounds/`: música y efectos, organizados en `music/`, `player/`, `enemies/`, `combat/` y `environment/`.
+- `fonts/`: tipografías utilizadas en el juego.
+
+### Código: `src/`
+
+Contiene los módulos principales del videojuego:
+
+| Carpeta | Función |
+| --- | --- |
+| `player/` | Movimiento, animaciones y estadísticas del jugador. |
+| `enemies/` | Enemigos normales, inteligencia artificial y aparición de enemigos. |
+| `twins/` | Comportamiento y ataques de los gemelos. |
+| `bosses/` | Jefes finales y sus comportamientos. |
+| `combat/` | Ataques, zonas de impacto y gestión del daño. |
+| `world/` | Niveles, mapas y colisiones. |
+| `camera/` | Movimiento de la cámara durante la partida. |
+| `objects/` | Objetos que aparecen en los escenarios y se pueden recoger. |
+| `systems/` | Sistemas generales de vida, puntuación, animación y guardado. |
+| `ui/` | Interfaz, barras de vida y botones. |
+| `scenes/` | Menú, partida, pausa, victoria y derrota. |
+
+### Niveles: `levels/`
+
+Organiza los niveles del videojuego. Cada carpeta (`level_01/`, `level_02/` y `level_03/`) contiene archivos para definir el escenario y los enemigos que aparecen.
+
+### Documentación: `docs/`
+
+| Archivo | Función |
+| --- | --- |
+| `GDD.md` | Documento de diseño general del videojuego. |
+| `development.md` | Notas y seguimiento del desarrollo. |
+| `characters.md` | Información de los personajes. |
+| `enemies.md` | Información de los enemigos. |
+| `levels.md` | Diseño de los niveles. |
+| `controls.md` | Controles del videojuego. |
+| `assets_list.md` | Lista de recursos gráficos y sonoros necesarios. |
+
+### Pruebas: `tests/`
+
+Contiene pruebas para comprobar las distintas partes del juego: `test_player.py`, `test_combat.py` y `test_enemies.py`.
+
+## Funcionamiento previsto
+
+1. `main.py` inicializa Pygame y carga la configuración de `config.py`.
+2. Se muestra el menú principal y el jugador inicia una partida.
+3. Se carga el nivel correspondiente, junto con el personaje y los enemigos.
+4. Durante la partida se gestionan el movimiento, el combate, la vida, el daño y la puntuación.
+5. Al terminar el nivel, se muestra la pantalla de victoria o derrota.
+
+## Orden recomendado de desarrollo
+
+1. Preparar la estructura del proyecto.
+2. Crear la ventana y el menú principal.
+3. Programar el movimiento y las animaciones del jugador.
+4. Crear el sistema de combate.
+5. Programar los enemigos.
+6. Añadir los gemelos y los jefes finales.
+7. Crear los escenarios y niveles.
+8. Añadir objetos y elementos interactivos.
+9. Crear la interfaz y añadir sonidos.
+10. Realizar pruebas y corregir errores.
+
+## Instalación y ejecución
+
+Instala las dependencias desde la carpeta raíz del proyecto:
+
+```bash
+pip install -r requirements.txt
+```
+
+Inicia el juego con:
+
+```bash
+python main.py
+```
+
+## Estado del proyecto
+
+El proyecto se encuentra en una fase inicial. La estructura de carpetas y archivos sirve como base de organización; las dependencias y funcionalidades del videojuego se irán implementando progresivamente.
