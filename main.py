@@ -22,6 +22,14 @@ MENU_MUSIC_PATH = (
     / "music"
     / "menu_music.mp3"
 )
+PLAYER_WALK_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "walk"
+    / "el_xokas_walk.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -30,6 +38,10 @@ CHARACTER_IMAGE_PATH = (
     / "portraits"
     / "el_xokas.png"
 )
+WALK_FRAME_COUNT = 5
+WALK_ANIMATION_FPS = 10
+PLAYER_SPEED = 220
+PLAYER_SCALE = 1.15
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -51,7 +63,30 @@ def load_stage_background() -> tuple[pygame.Surface, pygame.Rect]:
     image_path = LEVEL_01_STAGE_BACKGROUNDS[0]
     if image_path is None:
         raise ValueError("El nivel 1 no tiene un fondo para su primera etapa.")
-    return load_background(image_path)
+    background, background_rect = load_background(image_path)
+    background_rect.left = 0
+    return background, background_rect
+
+
+def load_walk_frames() -> list[pygame.Surface]:
+    sheet = pygame.image.load(PLAYER_WALK_SHEET_PATH).convert_alpha()
+    frame_height = sheet.get_height()
+    frame_width = sheet.get_width() / WALK_FRAME_COUNT
+    output_size = (
+        round(frame_width * PLAYER_SCALE),
+        frame_height * PLAYER_SCALE,
+    )
+    frames = []
+
+    for index in range(WALK_FRAME_COUNT):
+        left = round(index * sheet.get_width() / WALK_FRAME_COUNT)
+        right = round((index + 1) * sheet.get_width() / WALK_FRAME_COUNT)
+        frame = sheet.subsurface(
+            pygame.Rect(left, 0, right - left, frame_height)
+        ).copy()
+        frames.append(pygame.transform.scale(frame, output_size))
+
+    return frames
 
 
 def main() -> None:
@@ -65,6 +100,13 @@ def main() -> None:
 
     background, background_rect = load_menu_background()
     stage_background, stage_background_rect = load_stage_background()
+    walk_frames = load_walk_frames()
+    player_rect = walk_frames[0].get_rect()
+    player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
+    player_x = float(player_rect.x)
+    camera_x = 0.0
+    walk_animation_time = 0.0
+    moving_right = False
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -117,6 +159,7 @@ def main() -> None:
     running = True
 
     while running:
+        delta_time = clock.tick(FPS) / 1000
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -142,8 +185,23 @@ def main() -> None:
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         chosen_character = selected_character
                         current_screen = "map"
-                elif event.key == pygame.K_ESCAPE:
-                    current_screen = "characters"
+                elif current_screen == "map":
+                    if event.key == pygame.K_ESCAPE:
+                        current_screen = "characters"
+                        moving_right = False
+                        walk_animation_time = 0.0
+                        player_x = 0.0
+                        camera_x = 0.0
+                        player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
+                        stage_background_rect.left = 0
+                    elif (
+                        chosen_character == 0
+                        and event.key in (pygame.K_d, pygame.K_RIGHT)
+                    ):
+                        moving_right = True
+            elif event.type == pygame.KEYUP:
+                if event.key in (pygame.K_d, pygame.K_RIGHT):
+                    moving_right = False
             elif event.type == pygame.MOUSEMOTION:
                 if current_screen == "main":
                     for index, option_rect in enumerate(option_rects):
@@ -295,7 +353,39 @@ def main() -> None:
                 ),
             )
         else:
+            if chosen_character == 0:
+                max_player_x = stage_background.get_width() - player_rect.width
+                can_move_right = moving_right and player_x < max_player_x
+                if can_move_right:
+                    player_x = min(
+                        max_player_x,
+                        player_x + PLAYER_SPEED * delta_time,
+                    )
+                    walk_animation_time += delta_time
+                    frame_index = (
+                        int(walk_animation_time * WALK_ANIMATION_FPS)
+                        % len(walk_frames)
+                    )
+                else:
+                    walk_animation_time = 0.0
+                    frame_index = 0
+                max_camera_x = max(
+                    0,
+                    stage_background.get_width() - SCREEN_WIDTH,
+                )
+                camera_x = max(
+                    0.0,
+                    min(player_x - SCREEN_WIDTH * 0.45, max_camera_x),
+                )
+                stage_background_rect.left = -round(camera_x)
+                player_rect.x = round(player_x - camera_x)
+            else:
+                stage_background_rect.left = 0
+
             screen.blit(stage_background, stage_background_rect)
+            if chosen_character == 0:
+                screen.blit(walk_frames[frame_index], player_rect)
+
             stage_title = font.render(
                 "Nivel 1 - Etapa 1", True, (255, 255, 255)
             )
@@ -306,7 +396,13 @@ def main() -> None:
             screen.blit(stage_title_shadow, title_rect.move(2, 2))
             screen.blit(stage_title, title_rect)
             return_hint = placeholder_font.render(
-                "Esc: volver a personajes", True, (255, 255, 255)
+                (
+                    "Mantén D para caminar  |  Esc: volver a personajes"
+                    if chosen_character == 0
+                    else "Esc: volver a personajes"
+                ),
+                True,
+                (255, 255, 255),
             )
             screen.blit(
                 return_hint,
@@ -316,7 +412,6 @@ def main() -> None:
             )
 
         pygame.display.flip()
-        clock.tick(FPS)
 
     pygame.quit()
 
