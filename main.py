@@ -38,6 +38,14 @@ PLAYER_WALK_LEFT_SHEET_PATH = (
     / "walk"
     / "el_xokas_walk_left.png"
 )
+PLAYER_PUNCH_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "attack"
+    / "el_xokas_punch.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -48,6 +56,7 @@ CHARACTER_IMAGE_PATH = (
 )
 WALK_FRAME_COUNT = 5
 WALK_ANIMATION_FPS = 10
+PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 LANE_POSITIONS = {
@@ -140,6 +149,15 @@ def load_walk_frames(
     return frames
 
 
+def is_punch_key(event: pygame.event.Event) -> bool:
+    key_character = getattr(event, "unicode", "").lower()
+    # SDL may report the physical Ñ key as semicolon without Unicode.
+    return key_character == "ñ" or (
+        event.key == pygame.K_SEMICOLON
+        and key_character in ("", "\ufffd")
+    )
+
+
 def main() -> None:
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -157,6 +175,14 @@ def main() -> None:
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    punch_frames = load_walk_frames(
+        PLAYER_PUNCH_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+    )
+    punch_frames_left = [
+        pygame.transform.flip(frame, True, False) for frame in punch_frames
+    ]
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
@@ -167,6 +193,9 @@ def main() -> None:
     walk_animation_time = 0.0
     movement_direction = 0
     facing_left = False
+    punch_animation_time: float | None = None
+    punch_key_down = False
+    punch_key_code: int | None = None
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -249,6 +278,9 @@ def main() -> None:
                     if event.key == pygame.K_ESCAPE:
                         current_screen = "characters"
                         movement_direction = 0
+                        punch_animation_time = None
+                        punch_key_down = False
+                        punch_key_code = None
                         facing_left = False
                         current_lane = 1
                         player_lane_y = float(LANE_POSITIONS[current_lane])
@@ -259,7 +291,13 @@ def main() -> None:
                         player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
                         stage_background_rect.left = 0
                     elif chosen_character == 0:
-                        if event.key in (pygame.K_d, pygame.K_RIGHT):
+                        if is_punch_key(event):
+                            if not punch_key_down:
+                                punch_key_down = True
+                                punch_key_code = event.key
+                                if punch_animation_time is None:
+                                    punch_animation_time = 0.0
+                        elif event.key in (pygame.K_d, pygame.K_RIGHT):
                             movement_direction = 1
                             facing_left = False
                         elif event.key in (pygame.K_a, pygame.K_LEFT):
@@ -272,6 +310,9 @@ def main() -> None:
                             current_lane = 1
                             target_lane_y = float(LANE_POSITIONS[current_lane])
             elif event.type == pygame.KEYUP:
+                if punch_key_down and event.key == punch_key_code:
+                    punch_key_down = False
+                    punch_key_code = None
                 if (
                     event.key in (pygame.K_d, pygame.K_RIGHT)
                     and movement_direction == 1
@@ -433,30 +474,48 @@ def main() -> None:
                 ),
             )
         else:
+            punch_frame_index = None
             if chosen_character == 0:
-                max_player_x = stage_background.get_width() - player_rect.width
-                next_player_x = max(
-                    0,
-                    min(
-                        max_player_x,
-                        player_x
-                        + movement_direction * PLAYER_SPEED * delta_time,
-                    ),
-                )
-                horizontal_movement = next_player_x != player_x
-                if horizontal_movement:
-                    player_x = next_player_x
-                if player_lane_y < target_lane_y:
-                    player_lane_y = min(
-                        target_lane_y,
-                        player_lane_y + LANE_CHANGE_SPEED * delta_time,
+                if punch_animation_time is not None:
+                    punch_frame_index = min(
+                        int(punch_animation_time * PUNCH_ANIMATION_FPS),
+                        len(punch_frames) - 1,
                     )
-                elif player_lane_y > target_lane_y:
-                    player_lane_y = max(
-                        target_lane_y,
-                        player_lane_y - LANE_CHANGE_SPEED * delta_time,
+                    punch_animation_time += delta_time
+                    if punch_animation_time >= (
+                        len(punch_frames) / PUNCH_ANIMATION_FPS
+                    ):
+                        punch_animation_time = None
+
+                if punch_frame_index is None:
+                    max_player_x = (
+                        stage_background.get_width() - player_rect.width
                     )
-                lane_movement = player_lane_y != target_lane_y
+                    next_player_x = max(
+                        0,
+                        min(
+                            max_player_x,
+                            player_x
+                            + movement_direction * PLAYER_SPEED * delta_time,
+                        ),
+                    )
+                    horizontal_movement = next_player_x != player_x
+                    if horizontal_movement:
+                        player_x = next_player_x
+                    if player_lane_y < target_lane_y:
+                        player_lane_y = min(
+                            target_lane_y,
+                            player_lane_y + LANE_CHANGE_SPEED * delta_time,
+                        )
+                    elif player_lane_y > target_lane_y:
+                        player_lane_y = max(
+                            target_lane_y,
+                            player_lane_y - LANE_CHANGE_SPEED * delta_time,
+                        )
+                    lane_movement = player_lane_y != target_lane_y
+                else:
+                    horizontal_movement = False
+                    lane_movement = False
                 is_walking = horizontal_movement or lane_movement
                 if is_walking:
                     walk_animation_time += delta_time
@@ -487,7 +546,13 @@ def main() -> None:
 
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
-                screen.blit(animation_frames[frame_index], player_rect)
+                if punch_frame_index is not None:
+                    attack_frames = (
+                        punch_frames_left if facing_left else punch_frames
+                    )
+                    screen.blit(attack_frames[punch_frame_index], player_rect)
+                else:
+                    screen.blit(animation_frames[frame_index], player_rect)
 
             stage_title = font.render(
                 "Nivel 1 - Etapa 1", True, (255, 255, 255)
@@ -500,7 +565,7 @@ def main() -> None:
             screen.blit(stage_title, title_rect)
             return_hint = placeholder_font.render(
                 (
-                    "W/S: cambiar carril  |  A/D: caminar  |  Esc: volver"
+                    "W/S: cambiar carril  |  A/D: caminar  |  Ñ: puñetazo  |  Esc: volver"
                     if chosen_character == 0
                     else "Esc: volver a personajes"
                 ),
