@@ -50,6 +50,11 @@ WALK_FRAME_COUNT = 5
 WALK_ANIMATION_FPS = 10
 PLAYER_SPEED = 220
 PLAYER_SCALE = 1.15
+LANE_POSITIONS = {
+    1: SCREEN_HEIGHT - 20,
+    2: SCREEN_HEIGHT - 125,
+}
+LANE_CHANGE_SPEED = 180
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -155,6 +160,9 @@ def main() -> None:
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
+    current_lane = 1
+    player_lane_y = float(LANE_POSITIONS[current_lane])
+    target_lane_y = player_lane_y
     camera_x = 0.0
     walk_animation_time = 0.0
     movement_direction = 0
@@ -242,6 +250,9 @@ def main() -> None:
                         current_screen = "characters"
                         movement_direction = 0
                         facing_left = False
+                        current_lane = 1
+                        player_lane_y = float(LANE_POSITIONS[current_lane])
+                        target_lane_y = player_lane_y
                         walk_animation_time = 0.0
                         player_x = 0.0
                         camera_x = 0.0
@@ -254,6 +265,12 @@ def main() -> None:
                         elif event.key in (pygame.K_a, pygame.K_LEFT):
                             movement_direction = -1
                             facing_left = True
+                        elif event.key == pygame.K_w:
+                            current_lane = 2
+                            target_lane_y = float(LANE_POSITIONS[current_lane])
+                        elif event.key == pygame.K_s:
+                            current_lane = 1
+                            target_lane_y = float(LANE_POSITIONS[current_lane])
             elif event.type == pygame.KEYUP:
                 if (
                     event.key in (pygame.K_d, pygame.K_RIGHT)
@@ -426,9 +443,22 @@ def main() -> None:
                         + movement_direction * PLAYER_SPEED * delta_time,
                     ),
                 )
-                is_walking = next_player_x != player_x
-                if is_walking:
+                horizontal_movement = next_player_x != player_x
+                if horizontal_movement:
                     player_x = next_player_x
+                if player_lane_y < target_lane_y:
+                    player_lane_y = min(
+                        target_lane_y,
+                        player_lane_y + LANE_CHANGE_SPEED * delta_time,
+                    )
+                elif player_lane_y > target_lane_y:
+                    player_lane_y = max(
+                        target_lane_y,
+                        player_lane_y - LANE_CHANGE_SPEED * delta_time,
+                    )
+                lane_movement = player_lane_y != target_lane_y
+                is_walking = horizontal_movement or lane_movement
+                if is_walking:
                     walk_animation_time += delta_time
                 else:
                     walk_animation_time = 0.0
@@ -451,6 +481,7 @@ def main() -> None:
                 )
                 stage_background_rect.left = -round(camera_x)
                 player_rect.x = round(player_x - camera_x)
+                player_rect.bottom = round(player_lane_y)
             else:
                 stage_background_rect.left = 0
 
@@ -469,7 +500,7 @@ def main() -> None:
             screen.blit(stage_title, title_rect)
             return_hint = placeholder_font.render(
                 (
-                    "Mantén A/D o flechas para caminar  |  Esc: volver"
+                    "W/S: cambiar carril  |  A/D: caminar  |  Esc: volver"
                     if chosen_character == 0
                     else "Esc: volver a personajes"
                 ),

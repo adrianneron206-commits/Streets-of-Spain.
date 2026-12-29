@@ -51,9 +51,7 @@ El proyecto está dividido en carpetas para mantener separados los recursos, el 
 Contiene los recursos visuales y sonoros del videojuego:
 
 - `images/player/`: sprites del protagonista, organizados por animación: `idle/`, `walk/`, `run/`, `attack/`, `damage/` y `death/`.
-- `images/player/walk/el_xokas_walk.png`: tira de cinco fotogramas; al mantener D, El Xokas camina hacia la derecha y la cámara avanza por el mapa.
-- `images/player/walk/el_xokas_walk_left.png`: animación sin fondo de cinco fotogramas para caminar hacia la izquierda con A.
-- `images/player/walk/el_xokas_walk_left.png`: animación transparente de cinco fotogramas para caminar hacia la izquierda con A.
+- `images/player/walk/el_xokas_walk.png` y `el_xokas_walk_left.png`: animaciones de cinco fotogramas para caminar a derecha/izquierda con D/A.
 - `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.
@@ -111,7 +109,7 @@ Contiene pruebas para comprobar las distintas partes del juego: `test_player.py`
 1. `main.py` inicializa Pygame y carga la configuración de `config.py`.
 2. Se muestra el menú principal; al iniciar partida, se abre la selección de personajes con tres espacios reservados para sus imágenes.
 3. El jugador elige un personaje con las flechas y Enter/Espacio, o haciendo clic en su tarjeta.
-4. Al confirmar a El Xokas, se muestra el mapa de la etapa 1; al mantener D, camina hacia la derecha.
+4. Al confirmar a El Xokas, se muestra el mapa de la etapa 1; A/D mueve al personaje y W/S cambia entre los carriles inferior y superior.
 5. Durante la partida se gestionan el movimiento, el combate, la vida, el daño y la puntuación.
 6. Al terminar el nivel, se muestra la pantalla de victoria o derrota.
 
