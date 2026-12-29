@@ -52,6 +52,8 @@ Contiene los recursos visuales y sonoros del videojuego:
 
 - `images/player/`: sprites del protagonista, organizados por animación: `idle/`, `walk/`, `run/`, `attack/`, `damage/` y `death/`.
 - `images/player/walk/el_xokas_walk.png`: tira de cinco fotogramas; al mantener D, El Xokas camina hacia la derecha y la cámara avanza por el mapa.
+- `images/player/walk/el_xokas_walk_left.png`: animación sin fondo de cinco fotogramas para caminar hacia la izquierda con A.
+- `images/player/walk/el_xokas_walk_left.png`: animación transparente de cinco fotogramas para caminar hacia la izquierda con A.
 - `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.

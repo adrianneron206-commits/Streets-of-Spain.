@@ -9,4 +9,4 @@ El nivel 1 tendrá cuatro etapas:
 3. **Etapa 3:** pendiente.
 4. **Etapa 4:** pendiente.
 
-Las cuatro posiciones están declaradas en `levels/level_01/level.py`; por ahora solo la primera tiene un fondo asignado. Al confirmar a El Xokas se muestra el borde izquierdo de este mapa y el personaje aparece al inicio; al mantener D, camina hacia la derecha con la animación de cinco fotogramas y la cámara avanza con él.
+Las cuatro posiciones están declaradas en `levels/level_01/level.py`; por ahora solo la primera tiene un fondo asignado. Al confirmar a El Xokas se muestra el borde izquierdo de este mapa y el personaje aparece al inicio; al mantener A/D, camina hacia la izquierda/derecha con su animación y la cámara lo sigue.

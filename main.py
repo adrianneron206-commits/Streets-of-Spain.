@@ -30,6 +30,14 @@ PLAYER_WALK_SHEET_PATH = (
     / "walk"
     / "el_xokas_walk.png"
 )
+PLAYER_WALK_LEFT_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "walk"
+    / "el_xokas_walk_left.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -68,15 +76,20 @@ def load_stage_background() -> tuple[pygame.Surface, pygame.Rect]:
     return background, background_rect
 
 
-def load_walk_frames() -> list[pygame.Surface]:
-    sheet = pygame.image.load(PLAYER_WALK_SHEET_PATH).convert_alpha()
+def load_walk_frames(
+    image_path: Path = PLAYER_WALK_SHEET_PATH,
+    output_size: tuple[int, int] | None = None,
+    character_height: int | None = None,
+) -> list[pygame.Surface]:
+    sheet = pygame.image.load(image_path).convert_alpha()
     frame_height = sheet.get_height()
     frame_width = sheet.get_width() / WALK_FRAME_COUNT
-    output_size = (
-        round(frame_width * PLAYER_SCALE),
-        frame_height * PLAYER_SCALE,
-    )
-    frames = []
+    if output_size is None:
+        output_size = (
+            round(frame_width * PLAYER_SCALE),
+            round(frame_height * PLAYER_SCALE),
+        )
+    source_frames = []
 
     for index in range(WALK_FRAME_COUNT):
         left = round(index * sheet.get_width() / WALK_FRAME_COUNT)
@@ -84,7 +97,40 @@ def load_walk_frames() -> list[pygame.Surface]:
         frame = sheet.subsurface(
             pygame.Rect(left, 0, right - left, frame_height)
         ).copy()
-        frames.append(pygame.transform.scale(frame, output_size))
+        bounds = frame.get_bounding_rect()
+        if bounds.width == 0 or bounds.height == 0:
+            raise ValueError(f"El fotograma {index + 1} de {image_path} está vacío.")
+        source_frames.append(frame.subsurface(bounds).copy())
+
+    if character_height is None:
+        character_height = min(
+            output_size[1],
+            round(max(frame.get_height() for frame in source_frames) * PLAYER_SCALE),
+        )
+
+    frames = []
+    for source_frame in source_frames:
+        scale = character_height / source_frame.get_height()
+        frame_size = (
+            round(source_frame.get_width() * scale),
+            character_height,
+        )
+        if frame_size[0] > output_size[0]:
+            scale = output_size[0] / source_frame.get_width()
+            frame_size = (
+                output_size[0],
+                round(source_frame.get_height() * scale),
+            )
+        frame = pygame.transform.scale(source_frame, frame_size)
+        canvas = pygame.Surface(output_size, pygame.SRCALPHA)
+        canvas.blit(
+            frame,
+            (
+                (output_size[0] - frame_size[0]) // 2,
+                output_size[1] - frame_size[1],
+            ),
+        )
+        frames.append(canvas)
 
     return frames
 
@@ -101,12 +147,18 @@ def main() -> None:
     background, background_rect = load_menu_background()
     stage_background, stage_background_rect = load_stage_background()
     walk_frames = load_walk_frames()
+    walk_frames_left = load_walk_frames(
+        PLAYER_WALK_LEFT_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+    )
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
     camera_x = 0.0
     walk_animation_time = 0.0
-    moving_right = False
+    movement_direction = 0
+    facing_left = False
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -188,20 +240,31 @@ def main() -> None:
                 elif current_screen == "map":
                     if event.key == pygame.K_ESCAPE:
                         current_screen = "characters"
-                        moving_right = False
+                        movement_direction = 0
+                        facing_left = False
                         walk_animation_time = 0.0
                         player_x = 0.0
                         camera_x = 0.0
                         player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
                         stage_background_rect.left = 0
-                    elif (
-                        chosen_character == 0
-                        and event.key in (pygame.K_d, pygame.K_RIGHT)
-                    ):
-                        moving_right = True
+                    elif chosen_character == 0:
+                        if event.key in (pygame.K_d, pygame.K_RIGHT):
+                            movement_direction = 1
+                            facing_left = False
+                        elif event.key in (pygame.K_a, pygame.K_LEFT):
+                            movement_direction = -1
+                            facing_left = True
             elif event.type == pygame.KEYUP:
-                if event.key in (pygame.K_d, pygame.K_RIGHT):
-                    moving_right = False
+                if (
+                    event.key in (pygame.K_d, pygame.K_RIGHT)
+                    and movement_direction == 1
+                ):
+                    movement_direction = 0
+                elif (
+                    event.key in (pygame.K_a, pygame.K_LEFT)
+                    and movement_direction == -1
+                ):
+                    movement_direction = 0
             elif event.type == pygame.MOUSEMOTION:
                 if current_screen == "main":
                     for index, option_rect in enumerate(option_rects):
@@ -355,20 +418,29 @@ def main() -> None:
         else:
             if chosen_character == 0:
                 max_player_x = stage_background.get_width() - player_rect.width
-                can_move_right = moving_right and player_x < max_player_x
-                if can_move_right:
-                    player_x = min(
+                next_player_x = max(
+                    0,
+                    min(
                         max_player_x,
-                        player_x + PLAYER_SPEED * delta_time,
-                    )
+                        player_x
+                        + movement_direction * PLAYER_SPEED * delta_time,
+                    ),
+                )
+                is_walking = next_player_x != player_x
+                if is_walking:
+                    player_x = next_player_x
                     walk_animation_time += delta_time
-                    frame_index = (
-                        int(walk_animation_time * WALK_ANIMATION_FPS)
-                        % len(walk_frames)
-                    )
                 else:
                     walk_animation_time = 0.0
-                    frame_index = 0
+                animation_frames = (
+                    walk_frames_left if facing_left else walk_frames
+                )
+                frame_index = (
+                    int(walk_animation_time * WALK_ANIMATION_FPS)
+                    % len(animation_frames)
+                    if is_walking
+                    else 0
+                )
                 max_camera_x = max(
                     0,
                     stage_background.get_width() - SCREEN_WIDTH,
@@ -384,7 +456,7 @@ def main() -> None:
 
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
-                screen.blit(walk_frames[frame_index], player_rect)
+                screen.blit(animation_frames[frame_index], player_rect)
 
             stage_title = font.render(
                 "Nivel 1 - Etapa 1", True, (255, 255, 255)
@@ -397,7 +469,7 @@ def main() -> None:
             screen.blit(stage_title, title_rect)
             return_hint = placeholder_font.render(
                 (
-                    "Mantén D para caminar  |  Esc: volver a personajes"
+                    "Mantén A/D o flechas para caminar  |  Esc: volver"
                     if chosen_character == 0
                     else "Esc: volver a personajes"
                 ),
