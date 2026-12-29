@@ -48,13 +48,13 @@ CHARACTER_IMAGE_PATH = (
 )
 WALK_FRAME_COUNT = 5
 WALK_ANIMATION_FPS = 10
-PLAYER_SPEED = 220
+PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 LANE_POSITIONS = {
     1: SCREEN_HEIGHT - 20,
     2: SCREEN_HEIGHT - 125,
 }
-LANE_CHANGE_SPEED = 180
+LANE_CHANGE_SPEED = 120
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
