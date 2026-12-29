@@ -13,6 +13,13 @@ MENU_BACKGROUND_PATH = (
     / "menus"
     / "menu_background.png"
 )
+MENU_MUSIC_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "sounds"
+    / "music"
+    / "menu_music.mp3"
+)
 
 
 def load_menu_background() -> tuple[pygame.Surface, pygame.Rect]:
@@ -31,6 +38,9 @@ def main() -> None:
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption(GAME_TITLE)
     clock = pygame.time.Clock()
+
+    pygame.mixer.music.load(str(MENU_MUSIC_PATH))
+    pygame.mixer.music.play(-1)
 
     background, background_rect = load_menu_background()
     font = pygame.font.SysFont("arial", 32, bold=True)
@@ -60,10 +70,20 @@ def main() -> None:
                     running = False
                 elif event.key in (pygame.K_UP, pygame.K_DOWN):
                     selected_option = 1 - selected_option
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    if selected_option == 0:
+                        pygame.mixer.music.stop()
             elif event.type == pygame.MOUSEMOTION:
                 for index, option_rect in enumerate(option_rects):
                     if option_rect.collidepoint(event.pos):
                         selected_option = index
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for index, option_rect in enumerate(option_rects):
+                    if option_rect.collidepoint(event.pos):
+                        selected_option = index
+                        if index == 0:
+                            pygame.mixer.music.stop()
+                        break
 
         screen.blit(background, background_rect)
 

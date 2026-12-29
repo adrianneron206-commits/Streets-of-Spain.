@@ -60,6 +60,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/ui/`: elementos de la interfaz.
 - `images/menus/`: recursos visuales de los menús.
 - `sounds/`: música y efectos, organizados en `music/`, `player/`, `enemies/`, `combat/` y `environment/`.
+- `sounds/music/menu_music.mp3`: música en bucle del menú principal; se detiene al iniciar partida.
 - `fonts/`: tipografías utilizadas en el juego.
 
 ### Código: `src/`
