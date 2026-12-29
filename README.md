@@ -104,10 +104,11 @@ Contiene pruebas para comprobar las distintas partes del juego: `test_player.py`
 ## Funcionamiento previsto
 
 1. `main.py` inicializa Pygame y carga la configuración de `config.py`.
-2. Se muestra el menú principal y el jugador inicia una partida.
-3. Se carga el nivel correspondiente, junto con el personaje y los enemigos.
-4. Durante la partida se gestionan el movimiento, el combate, la vida, el daño y la puntuación.
-5. Al terminar el nivel, se muestra la pantalla de victoria o derrota.
+2. Se muestra el menú principal; al iniciar partida, se abre la selección de personajes con tres espacios reservados para sus imágenes.
+3. El jugador elige un personaje con las flechas y Enter/Espacio, o haciendo clic en su tarjeta.
+4. Se carga el nivel correspondiente, junto con el personaje y los enemigos.
+5. Durante la partida se gestionan el movimiento, el combate, la vida, el daño y la puntuación.
+6. Al terminar el nivel, se muestra la pantalla de victoria o derrota.
 
 ## Orden recomendado de desarrollo
 
