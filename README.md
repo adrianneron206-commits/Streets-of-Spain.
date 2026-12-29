@@ -51,6 +51,7 @@ El proyecto está dividido en carpetas para mantener separados los recursos, el 
 Contiene los recursos visuales y sonoros del videojuego:
 
 - `images/player/`: sprites del protagonista, organizados por animación: `idle/`, `walk/`, `run/`, `attack/`, `damage/` y `death/`.
+- `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.
 - `images/bosses/`: recursos de los jefes finales.

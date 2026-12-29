@@ -6,7 +6,7 @@ from config import FPS, GAME_TITLE, SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 MENU_OPTIONS = ("Iniciar partida", "Ajustes")
-CHARACTERS = ("Personaje 1", "Personaje 2", "Personaje 3")
+CHARACTERS = ("El Xokas", "Personaje 2", "Personaje 3")
 MENU_BACKGROUND_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -20,6 +20,14 @@ MENU_MUSIC_PATH = (
     / "sounds"
     / "music"
     / "menu_music.mp3"
+)
+CHARACTER_IMAGE_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "portraits"
+    / "el_xokas.png"
 )
 
 
@@ -81,6 +89,12 @@ def main() -> None:
         card_rect.inflate(-40, -100).move(0, 10)
         for card_rect in character_card_rects
     ]
+    character_images: list[pygame.Surface | None] = [None] * len(CHARACTERS)
+    character_image = pygame.image.load(CHARACTER_IMAGE_PATH).convert_alpha()
+    character_images[0] = pygame.transform.smoothscale(
+        character_image,
+        portrait_rects[0].size,
+    )
     back_button_rect = pygame.Rect(28, 24, 130, 48)
 
     selected_option = 0
@@ -177,8 +191,18 @@ def main() -> None:
                 back_label.get_rect(center=back_button_rect.center),
             )
 
-            for index, (character, card_rect, portrait_rect) in enumerate(
-                zip(CHARACTERS, character_card_rects, portrait_rects)
+            for index, (
+                character,
+                card_rect,
+                portrait_rect,
+                character_image,
+            ) in enumerate(
+                zip(
+                    CHARACTERS,
+                    character_card_rects,
+                    portrait_rects,
+                    character_images,
+                )
             ):
                 card_surface = pygame.Surface(card_rect.size, pygame.SRCALPHA)
                 card_surface.fill((0, 0, 0, 205))
@@ -195,12 +219,22 @@ def main() -> None:
                     width=4,
                     border_radius=12,
                 )
-                pygame.draw.rect(
-                    screen,
-                    (45, 45, 50),
-                    portrait_rect,
-                    border_radius=8,
-                )
+                if character_image is None:
+                    pygame.draw.rect(
+                        screen,
+                        (45, 45, 50),
+                        portrait_rect,
+                        border_radius=8,
+                    )
+                    placeholder = placeholder_font.render(
+                        "Espacio para imagen", True, (200, 200, 200)
+                    )
+                    screen.blit(
+                        placeholder,
+                        placeholder.get_rect(center=portrait_rect.center),
+                    )
+                else:
+                    screen.blit(character_image, portrait_rect)
                 pygame.draw.rect(
                     screen,
                     (160, 160, 160),
@@ -208,23 +242,16 @@ def main() -> None:
                     width=2,
                     border_radius=8,
                 )
-
-                placeholder = placeholder_font.render(
-                    "Espacio para imagen", True, (200, 200, 200)
-                )
-                screen.blit(
-                    placeholder,
-                    placeholder.get_rect(center=portrait_rect.center),
-                )
-                name_label = character_font.render(
-                    character, True, (255, 255, 255)
-                )
-                screen.blit(
-                    name_label,
-                    name_label.get_rect(
-                        center=(card_rect.centerx, card_rect.bottom - 72)
-                    ),
-                )
+                if index != 0:
+                    name_label = character_font.render(
+                        character, True, (255, 255, 255)
+                    )
+                    screen.blit(
+                        name_label,
+                        name_label.get_rect(
+                            center=(card_rect.centerx, card_rect.bottom - 72)
+                        ),
+                    )
                 if chosen_character == index:
                     chosen_label = placeholder_font.render(
                         "SELECCIONADO", True, (255, 205, 65)
