@@ -3,6 +3,7 @@ from pathlib import Path
 import pygame
 
 from config import FPS, GAME_TITLE, SCREEN_HEIGHT, SCREEN_WIDTH
+from levels.level_01.level import LEVEL_01_STAGE_BACKGROUNDS
 
 
 MENU_OPTIONS = ("Iniciar partida", "Ajustes")
@@ -31,8 +32,8 @@ CHARACTER_IMAGE_PATH = (
 )
 
 
-def load_menu_background() -> tuple[pygame.Surface, pygame.Rect]:
-    image = pygame.image.load(MENU_BACKGROUND_PATH).convert()
+def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
+    image = pygame.image.load(image_path).convert()
     scale = max(SCREEN_WIDTH / image.get_width(), SCREEN_HEIGHT / image.get_height())
     size = (
         round(image.get_width() * scale),
@@ -40,6 +41,17 @@ def load_menu_background() -> tuple[pygame.Surface, pygame.Rect]:
     )
     image = pygame.transform.smoothscale(image, size)
     return image, image.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
+
+
+def load_menu_background() -> tuple[pygame.Surface, pygame.Rect]:
+    return load_background(MENU_BACKGROUND_PATH)
+
+
+def load_stage_background() -> tuple[pygame.Surface, pygame.Rect]:
+    image_path = LEVEL_01_STAGE_BACKGROUNDS[0]
+    if image_path is None:
+        raise ValueError("El nivel 1 no tiene un fondo para su primera etapa.")
+    return load_background(image_path)
 
 
 def main() -> None:
@@ -52,6 +64,7 @@ def main() -> None:
     pygame.mixer.music.play(-1)
 
     background, background_rect = load_menu_background()
+    stage_background, stage_background_rect = load_stage_background()
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -117,22 +130,26 @@ def main() -> None:
                         if selected_option == 0:
                             current_screen = "characters"
                             pygame.mixer.music.stop()
+                elif current_screen == "characters":
+                    if event.key == pygame.K_ESCAPE:
+                        current_screen = "main"
+                        pygame.mixer.music.play(-1)
+                    elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                        direction = 1 if event.key == pygame.K_RIGHT else -1
+                        selected_character = (
+                            selected_character + direction
+                        ) % len(CHARACTERS)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        chosen_character = selected_character
+                        current_screen = "map"
                 elif event.key == pygame.K_ESCAPE:
-                    current_screen = "main"
-                    pygame.mixer.music.play(-1)
-                elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
-                    direction = 1 if event.key == pygame.K_RIGHT else -1
-                    selected_character = (
-                        selected_character + direction
-                    ) % len(CHARACTERS)
-                elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    chosen_character = selected_character
+                    current_screen = "characters"
             elif event.type == pygame.MOUSEMOTION:
                 if current_screen == "main":
                     for index, option_rect in enumerate(option_rects):
                         if option_rect.collidepoint(event.pos):
                             selected_option = index
-                else:
+                elif current_screen == "characters":
                     for index, card_rect in enumerate(character_card_rects):
                         if card_rect.collidepoint(event.pos):
                             selected_character = index
@@ -145,15 +162,18 @@ def main() -> None:
                                 current_screen = "characters"
                                 pygame.mixer.music.stop()
                             break
-                elif back_button_rect.collidepoint(event.pos):
-                    current_screen = "main"
-                    pygame.mixer.music.play(-1)
-                else:
-                    for index, card_rect in enumerate(character_card_rects):
-                        if card_rect.collidepoint(event.pos):
-                            selected_character = index
-                            chosen_character = index
-                            break
+                elif current_screen == "characters":
+                    if back_button_rect.collidepoint(event.pos):
+                        current_screen = "main"
+                        pygame.mixer.music.play(-1)
+                    else:
+                        for index, card_rect in enumerate(character_card_rects):
+                            if card_rect.collidepoint(event.pos):
+                                selected_character = index
+                                chosen_character = index
+                                if getattr(event, "clicks", 1) >= 2:
+                                    current_screen = "map"
+                                break
 
         if current_screen == "main":
             screen.blit(background, background_rect)
@@ -169,7 +189,7 @@ def main() -> None:
                 label = font.render(option, True, color)
                 screen.blit(shadow, option_rect.move(3, 3))
                 screen.blit(label, option_rect)
-        else:
+        elif current_screen == "characters":
             screen.fill((0, 0, 0))
             title = character_title_font.render(
                 "ELIGE TU PERSONAJE", True, (255, 255, 255)
@@ -264,7 +284,7 @@ def main() -> None:
                     )
 
             instructions = instruction_font.render(
-                "Flechas: cambiar  |  Enter/Espacio: seleccionar  |  Esc: volver",
+                "Flechas: cambiar  |  Enter/Espacio o doble clic: ir al mapa  |  Esc: volver",
                 True,
                 (255, 255, 255),
             )
@@ -272,6 +292,26 @@ def main() -> None:
                 instructions,
                 instructions.get_rect(
                     center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30)
+                ),
+            )
+        else:
+            screen.blit(stage_background, stage_background_rect)
+            stage_title = font.render(
+                "Nivel 1 - Etapa 1", True, (255, 255, 255)
+            )
+            stage_title_shadow = font.render(
+                "Nivel 1 - Etapa 1", True, (0, 0, 0)
+            )
+            title_rect = stage_title.get_rect(topleft=(24, 20))
+            screen.blit(stage_title_shadow, title_rect.move(2, 2))
+            screen.blit(stage_title, title_rect)
+            return_hint = placeholder_font.render(
+                "Esc: volver a personajes", True, (255, 255, 255)
+            )
+            screen.blit(
+                return_hint,
+                return_hint.get_rect(
+                    bottomright=(SCREEN_WIDTH - 20, SCREEN_HEIGHT - 18)
                 ),
             )
 

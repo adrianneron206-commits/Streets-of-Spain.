@@ -56,6 +56,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/twins/`: recursos de los dos gemelos.
 - `images/bosses/`: recursos de los jefes finales.
 - `images/backgrounds/`: fondos para calles, pueblos, bares e interiores.
+- `images/backgrounds/streets/level_01_stage_01.png`: escenario de la primera etapa del nivel 1.
 - `images/objects/`: armas, comida y decoración.
 - `images/effects/`: efectos visuales de golpes y habilidades.
 - `images/ui/`: elementos de la interfaz.
@@ -107,7 +108,7 @@ Contiene pruebas para comprobar las distintas partes del juego: `test_player.py`
 1. `main.py` inicializa Pygame y carga la configuración de `config.py`.
 2. Se muestra el menú principal; al iniciar partida, se abre la selección de personajes con tres espacios reservados para sus imágenes.
 3. El jugador elige un personaje con las flechas y Enter/Espacio, o haciendo clic en su tarjeta.
-4. Se carga el nivel correspondiente, junto con el personaje y los enemigos.
+4. Al confirmar el personaje, se muestra el mapa de la etapa 1 del nivel 1; el personaje todavía no aparece.
 5. Durante la partida se gestionan el movimiento, el combate, la vida, el daño y la puntuación.
 6. Al terminar el nivel, se muestra la pantalla de victoria o derrota.
 
