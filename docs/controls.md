@@ -11,5 +11,5 @@
 
 - A/D o flechas izquierda/derecha: caminar.
 - W/S: cambiar entre los carriles superior e inferior.
-- Ñ: ejecutar un puñetazo. Al pulsar Ñ de nuevo durante el combo se encadena el segundo ataque; una tercera pulsación encadena el tercero. Las animaciones se voltean si el personaje mira a la izquierda.
+- Ñ: ejecutar un puñetazo. Las pulsaciones durante el combo encadenan hasta cuatro ataques: el segundo, el tercero y, con una cuarta pulsación, el último. Las animaciones se voltean si el personaje mira a la izquierda.
 - Esc: volver a la selección de personajes.

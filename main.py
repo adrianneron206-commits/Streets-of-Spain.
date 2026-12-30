@@ -62,6 +62,14 @@ PLAYER_THIRD_PUNCH_SHEET_PATH = (
     / "attack"
     / "el_xokas_punch_3.png"
 )
+PLAYER_FOURTH_PUNCH_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "attack"
+    / "el_xokas_punch_4.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -206,6 +214,11 @@ def main() -> None:
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    fourth_punch_frames = load_walk_frames(
+        PLAYER_FOURTH_PUNCH_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+    )
     punch_frames_left = [
         pygame.transform.flip(frame, True, False) for frame in punch_frames
     ]
@@ -217,12 +230,17 @@ def main() -> None:
         pygame.transform.flip(frame, True, False)
         for frame in third_punch_frames
     ]
+    fourth_punch_frames_left = [
+        pygame.transform.flip(frame, True, False)
+        for frame in fourth_punch_frames
+    ]
     punch_animations: dict[
         str, tuple[list[pygame.Surface], list[pygame.Surface]]
     ] = {
         "normal": (punch_frames, punch_frames_left),
         "second": (second_punch_frames, second_punch_frames_left),
         "third": (third_punch_frames, third_punch_frames_left),
+        "fourth": (fourth_punch_frames, fourth_punch_frames_left),
     }
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
@@ -354,6 +372,7 @@ def main() -> None:
                                     next_animation = {
                                         "normal": "second",
                                         "second": "third",
+                                        "third": "fourth",
                                     }.get(last_animation)
                                     if next_animation is not None:
                                         queued_punch_animations.append(
