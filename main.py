@@ -1,3 +1,4 @@
+import random
 from pathlib import Path
 
 import pygame
@@ -70,6 +71,14 @@ PLAYER_FOURTH_PUNCH_SHEET_PATH = (
     / "attack"
     / "el_xokas_punch_4.png"
 )
+ENEMY_01_BASIC_IMAGE_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "enemies"
+    / "enemy_01"
+    / "enemy_01_basic.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -88,6 +97,8 @@ LANE_POSITIONS = {
     2: SCREEN_HEIGHT - 125,
 }
 LANE_CHANGE_SPEED = 120
+MAX_ACTIVE_ENEMIES = 3
+ENEMY_SPAWN_INTERVAL = (2.0, 5.0)
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -243,6 +254,21 @@ def main() -> None:
         "fourth": (fourth_punch_frames, fourth_punch_frames_left),
     }
     player_rect = walk_frames[0].get_rect()
+    enemy_image = pygame.image.load(ENEMY_01_BASIC_IMAGE_PATH).convert_alpha()
+    enemy_bounds = enemy_image.get_bounding_rect()
+    if enemy_bounds.width == 0 or enemy_bounds.height == 0:
+        raise ValueError(
+            f"La imagen de enemigo está vacía: {ENEMY_01_BASIC_IMAGE_PATH}"
+        )
+    enemy_image = enemy_image.subsurface(enemy_bounds).copy()
+    enemy_height = walk_frames[0].get_bounding_rect().height
+    enemy_width = round(
+        enemy_image.get_width() * enemy_height / enemy_image.get_height()
+    )
+    enemy_image = pygame.transform.scale(
+        enemy_image,
+        (enemy_width, enemy_height),
+    )
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
     current_lane = 1
@@ -257,6 +283,8 @@ def main() -> None:
     queued_punch_animations: list[str] = []
     punch_key_down = False
     punch_key_code: int | None = None
+    enemy_positions: list[tuple[float, int]] = []
+    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -344,6 +372,10 @@ def main() -> None:
                         queued_punch_animations.clear()
                         punch_key_down = False
                         punch_key_code = None
+                        enemy_positions.clear()
+                        enemy_spawn_timer = random.uniform(
+                            *ENEMY_SPAWN_INTERVAL
+                        )
                         facing_left = False
                         current_lane = 1
                         player_lane_y = float(LANE_POSITIONS[current_lane])
@@ -558,6 +590,20 @@ def main() -> None:
             punch_frame_index = None
             punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
+                enemy_spawn_timer -= delta_time
+                if enemy_spawn_timer <= 0:
+                    if len(enemy_positions) < MAX_ACTIVE_ENEMIES:
+                        max_enemy_x = max(
+                            0,
+                            stage_background.get_width() - enemy_image.get_width(),
+                        )
+                        enemy_positions.append(
+                            (
+                                random.uniform(0, max_enemy_x),
+                                random.choice(tuple(LANE_POSITIONS.values())),
+                            )
+                        )
+                    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
                 if punch_animation_time is not None:
                     assert punch_animation_type is not None
                     punch_frames_for_display = punch_animations[
@@ -640,10 +686,28 @@ def main() -> None:
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
                 if punch_frame_index is not None:
-                    attack_frames = punch_frames_for_display[int(facing_left)]
-                    screen.blit(attack_frames[punch_frame_index], player_rect)
+                    player_image = punch_frames_for_display[int(facing_left)][
+                        punch_frame_index
+                    ]
                 else:
-                    screen.blit(animation_frames[frame_index], player_rect)
+                    player_image = animation_frames[frame_index]
+                actor_sprites = []
+                for enemy_x, enemy_bottom in enemy_positions:
+                    enemy_rect = enemy_image.get_rect()
+                    enemy_rect.x = round(enemy_x - camera_x)
+                    enemy_rect.bottom = enemy_bottom
+                    if enemy_rect.right > 0 and enemy_rect.left < SCREEN_WIDTH:
+                        actor_sprites.append(
+                            (enemy_rect.bottom, enemy_image, enemy_rect)
+                        )
+                actor_sprites.append(
+                    (player_rect.bottom, player_image, player_rect)
+                )
+                for _, sprite, sprite_rect in sorted(
+                    actor_sprites,
+                    key=lambda actor: actor[0],
+                ):
+                    screen.blit(sprite, sprite_rect)
 
             stage_title = font.render(
                 "Nivel 1 - Etapa 1", True, (255, 255, 255)
