@@ -80,13 +80,21 @@ ENEMY_01_BASIC_IMAGE_PATH = (
     / "enemy_01"
     / "enemy_01_basic.png"
 )
-ENEMY_01_WALK_SHEET_PATH = (
+ENEMY_01_WALK_LEFT_SHEET_PATH = (
     Path(__file__).resolve().parent
     / "assets"
     / "images"
     / "enemies"
     / "enemy_01"
     / "enemy_01_walk.png"
+)
+ENEMY_01_WALK_RIGHT_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "enemies"
+    / "enemy_01"
+    / "enemy_01_walk_right.png"
 )
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
@@ -117,6 +125,7 @@ ENEMY_SPAWN_INTERVAL = (2.0, 5.0)
 class MapEnemy:
     x: float
     lane_bottom: int
+    direction: int
     animation_time: float = 0.0
 
 
@@ -289,8 +298,14 @@ def main() -> None:
         enemy_image,
         (enemy_width, enemy_height),
     )
-    enemy_walk_frames = load_walk_frames(
-        ENEMY_01_WALK_SHEET_PATH,
+    enemy_walk_left_frames = load_walk_frames(
+        ENEMY_01_WALK_LEFT_SHEET_PATH,
+        enemy_image.get_size(),
+        enemy_height,
+        frame_count=ENEMY_WALK_FRAME_COUNT,
+    )
+    enemy_walk_right_frames = load_walk_frames(
+        ENEMY_01_WALK_RIGHT_SHEET_PATH,
         enemy_image.get_size(),
         enemy_height,
         frame_count=ENEMY_WALK_FRAME_COUNT,
@@ -694,31 +709,47 @@ def main() -> None:
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
                 for enemy in enemies:
-                    enemy.x -= ENEMY_SPEED * delta_time
+                    enemy.x += enemy.direction * ENEMY_SPEED * delta_time
                     enemy.animation_time += delta_time
                 enemies[:] = [
                     enemy
                     for enemy in enemies
                     if enemy.x + enemy_width > camera_x
+                    and enemy.x < camera_x + SCREEN_WIDTH
                     and enemy.x < stage_background.get_width()
                 ]
                 if enemy_spawn_timer <= 0:
-                    spawn_min_x = max(
-                        camera_x,
-                        player_x + player_rect.width + 80,
+                    right_spawn_min = max(
+                        camera_x, player_x + player_rect.width + 80
                     )
-                    spawn_max_x = min(
+                    right_spawn_max = min(
                         camera_x + SCREEN_WIDTH - enemy_width,
                         stage_background.get_width() - enemy_width,
                     )
-                    if (
-                        len(enemies) < MAX_ACTIVE_ENEMIES
-                        and spawn_min_x <= spawn_max_x
-                    ):
+                    left_spawn_min = camera_x
+                    left_spawn_max = min(
+                        camera_x + SCREEN_WIDTH - enemy_width,
+                        player_x - enemy_width - 80,
+                        stage_background.get_width() - enemy_width,
+                    )
+                    spawn_options = []
+                    if right_spawn_min <= right_spawn_max:
+                        spawn_options.append(
+                            (-1, right_spawn_min, right_spawn_max)
+                        )
+                    if left_spawn_min <= left_spawn_max:
+                        spawn_options.append(
+                            (1, left_spawn_min, left_spawn_max)
+                        )
+                    if len(enemies) < MAX_ACTIVE_ENEMIES and spawn_options:
+                        direction, spawn_min_x, spawn_max_x = random.choice(
+                            spawn_options
+                        )
                         enemies.append(
                             MapEnemy(
                                 random.uniform(spawn_min_x, spawn_max_x),
                                 random.choice(tuple(LANE_POSITIONS.values())),
+                                direction,
                             )
                         )
                     enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
@@ -741,12 +772,17 @@ def main() -> None:
                     if enemy_rect.right > 0 and enemy_rect.left < SCREEN_WIDTH:
                         enemy_frame_index = (
                             int(enemy.animation_time * ENEMY_WALK_ANIMATION_FPS)
-                            % len(enemy_walk_frames)
+                            % ENEMY_WALK_FRAME_COUNT
+                        )
+                        enemy_frames = (
+                            enemy_walk_left_frames
+                            if enemy.direction < 0
+                            else enemy_walk_right_frames
                         )
                         actor_sprites.append(
                             (
                                 enemy_rect.bottom,
-                                enemy_walk_frames[enemy_frame_index],
+                                enemy_frames[enemy_frame_index],
                                 enemy_rect,
                             )
                         )
