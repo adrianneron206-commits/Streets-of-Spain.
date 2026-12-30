@@ -54,6 +54,14 @@ PLAYER_SECOND_PUNCH_SHEET_PATH = (
     / "attack"
     / "el_xokas_punch_2.png"
 )
+PLAYER_THIRD_PUNCH_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "attack"
+    / "el_xokas_punch_3.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -193,6 +201,11 @@ def main() -> None:
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    third_punch_frames = load_walk_frames(
+        PLAYER_THIRD_PUNCH_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+    )
     punch_frames_left = [
         pygame.transform.flip(frame, True, False) for frame in punch_frames
     ]
@@ -200,6 +213,17 @@ def main() -> None:
         pygame.transform.flip(frame, True, False)
         for frame in second_punch_frames
     ]
+    third_punch_frames_left = [
+        pygame.transform.flip(frame, True, False)
+        for frame in third_punch_frames
+    ]
+    punch_animations: dict[
+        str, tuple[list[pygame.Surface], list[pygame.Surface]]
+    ] = {
+        "normal": (punch_frames, punch_frames_left),
+        "second": (second_punch_frames, second_punch_frames_left),
+        "third": (third_punch_frames, third_punch_frames_left),
+    }
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
@@ -212,7 +236,7 @@ def main() -> None:
     facing_left = False
     punch_animation_time: float | None = None
     punch_animation_type: str | None = None
-    second_punch_queued = False
+    queued_punch_animations: list[str] = []
     punch_key_down = False
     punch_key_code: int | None = None
     font = pygame.font.SysFont("arial", 32, bold=True)
@@ -299,7 +323,7 @@ def main() -> None:
                         movement_direction = 0
                         punch_animation_time = None
                         punch_animation_type = None
-                        second_punch_queued = False
+                        queued_punch_animations.clear()
                         punch_key_down = False
                         punch_key_code = None
                         facing_left = False
@@ -319,11 +343,22 @@ def main() -> None:
                                 if punch_animation_time is None:
                                     punch_animation_time = 0.0
                                     punch_animation_type = "normal"
-                                elif (
-                                    punch_animation_type == "normal"
-                                    and not second_punch_queued
-                                ):
-                                    second_punch_queued = True
+                                    queued_punch_animations.clear()
+                                else:
+                                    assert punch_animation_type is not None
+                                    last_animation = (
+                                        queued_punch_animations[-1]
+                                        if queued_punch_animations
+                                        else punch_animation_type
+                                    )
+                                    next_animation = {
+                                        "normal": "second",
+                                        "second": "third",
+                                    }.get(last_animation)
+                                    if next_animation is not None:
+                                        queued_punch_animations.append(
+                                            next_animation
+                                        )
                         elif event.key in (pygame.K_d, pygame.K_RIGHT):
                             movement_direction = 1
                             facing_left = False
@@ -502,14 +537,13 @@ def main() -> None:
             )
         else:
             punch_frame_index = None
-            punch_frames_for_display = (punch_frames, punch_frames_left)
+            punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
                 if punch_animation_time is not None:
-                    if punch_animation_type == "second":
-                        punch_frames_for_display = (
-                            second_punch_frames,
-                            second_punch_frames_left,
-                        )
+                    assert punch_animation_type is not None
+                    punch_frames_for_display = punch_animations[
+                        punch_animation_type
+                    ]
                     punch_frame_index = min(
                         int(punch_animation_time * PUNCH_ANIMATION_FPS),
                         len(punch_frames_for_display[0]) - 1,
@@ -518,13 +552,11 @@ def main() -> None:
                     if punch_animation_time >= (
                         len(punch_frames_for_display[0]) / PUNCH_ANIMATION_FPS
                     ):
-                        if (
-                            punch_animation_type == "normal"
-                            and second_punch_queued
-                        ):
-                            punch_animation_type = "second"
+                        if queued_punch_animations:
+                            punch_animation_type = (
+                                queued_punch_animations.pop(0)
+                            )
                             punch_animation_time = 0.0
-                            second_punch_queued = False
                         else:
                             punch_animation_time = None
                             punch_animation_type = None

@@ -54,6 +54,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/player/walk/el_xokas_walk.png` y `el_xokas_walk_left.png`: animaciones de cinco fotogramas para caminar a derecha/izquierda con D/A.
 - `images/player/attack/el_xokas_punch.png`: animación de cinco fotogramas del puñetazo de El Xokas.
 - `images/player/attack/el_xokas_punch_2.png`: animación del segundo puñetazo, que se encadena al pulsar Ñ de nuevo durante el primero.
+- `images/player/attack/el_xokas_punch_3.png`: animación del tercer puñetazo, que se encadena con una tercera pulsación de Ñ durante el combo.
 - `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.
