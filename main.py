@@ -6,6 +6,7 @@ import pygame
 
 from config import FPS, GAME_TITLE, SCREEN_HEIGHT, SCREEN_WIDTH
 from levels.level_01.level import LEVEL_01_STAGE_BACKGROUNDS
+from src.ui.health_bar import HealthBar
 
 
 MENU_OPTIONS = ("Iniciar partida", "Ajustes")
@@ -112,6 +113,7 @@ PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 ENEMY_SPEED = 90
+PLAYER_DAMAGE_COOLDOWN = 0.8
 LANE_POSITIONS = {
     1: SCREEN_HEIGHT - 20,
     2: SCREEN_HEIGHT - 125,
@@ -227,6 +229,7 @@ def main() -> None:
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption(GAME_TITLE)
     clock = pygame.time.Clock()
+    health_bar = HealthBar(20, 86)
 
     pygame.mixer.music.load(str(MENU_MUSIC_PATH))
     pygame.mixer.music.play(-1)
@@ -326,6 +329,7 @@ def main() -> None:
     punch_key_code: int | None = None
     enemies: list[MapEnemy] = []
     enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
+    damage_cooldown = 0.0
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -417,6 +421,8 @@ def main() -> None:
                         enemy_spawn_timer = random.uniform(
                             *ENEMY_SPAWN_INTERVAL
                         )
+                        health_bar.health = health_bar.max_health
+                        damage_cooldown = 0.0
                         facing_left = False
                         current_lane = 1
                         player_lane_y = float(LANE_POSITIONS[current_lane])
@@ -632,6 +638,7 @@ def main() -> None:
             punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
                 enemy_spawn_timer -= delta_time
+                damage_cooldown = max(0.0, damage_cooldown - delta_time)
                 if punch_animation_time is not None:
                     assert punch_animation_type is not None
                     punch_frames_for_display = punch_animations[
@@ -718,6 +725,19 @@ def main() -> None:
                     and enemy.x < camera_x + SCREEN_WIDTH
                     and enemy.x < stage_background.get_width()
                 ]
+                if damage_cooldown == 0:
+                    for enemy in enemies:
+                        enemy_rect = enemy_image.get_rect()
+                        enemy_rect.x = round(enemy.x - camera_x)
+                        enemy_rect.bottom = enemy.lane_bottom
+                        if (
+                            enemy.lane_bottom == player_rect.bottom
+                            and enemy_rect.colliderect(player_rect)
+                        ):
+                            health_bar.take_damage()
+                            damage_cooldown = PLAYER_DAMAGE_COOLDOWN
+                            enemies.remove(enemy)
+                            break
                 if enemy_spawn_timer <= 0:
                     right_spawn_min = max(
                         camera_x, player_x + player_rect.width + 80
@@ -794,6 +814,7 @@ def main() -> None:
                     key=lambda actor: actor[0],
                 ):
                     screen.blit(sprite, sprite_rect)
+                health_bar.draw(screen)
 
             stage_title = font.render(
                 "Nivel 1 - Etapa 1", True, (255, 255, 255)
