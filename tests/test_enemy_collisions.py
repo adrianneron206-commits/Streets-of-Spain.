@@ -1,8 +1,11 @@
 import unittest
 
+import pygame
+
 from main import (
     actors_are_in_contact,
     enemy_attack_hits_player,
+    player_punch_hits_enemy,
     stop_before_horizontal_collision,
 )
 
@@ -37,6 +40,44 @@ class EnemyCollisionTests(unittest.TestCase):
         self.assertEqual(hits, [True, True])
         self.assertFalse(enemy_attack_hits_player(51, 700, 100, 700, 64, 68))
         self.assertFalse(enemy_attack_hits_player(52, 595, 100, 700, 64, 68))
+
+    def test_player_punch_only_hits_an_overlapping_enemy_in_front(self) -> None:
+        punch_hitbox = pygame.Rect(100, 100, 80, 80)
+        enemy_hitbox = pygame.Rect(150, 110, 40, 60)
+        player_center_x = 120
+
+        self.assertTrue(
+            player_punch_hits_enemy(
+                punch_hitbox,
+                enemy_hitbox,
+                player_center_x,
+                facing_left=False,
+            )
+        )
+        self.assertFalse(
+            player_punch_hits_enemy(
+                punch_hitbox,
+                enemy_hitbox,
+                player_center_x,
+                facing_left=True,
+            )
+        )
+        self.assertFalse(
+            player_punch_hits_enemy(
+                punch_hitbox,
+                enemy_hitbox.move(0, 100),
+                player_center_x,
+                facing_left=False,
+            )
+        )
+        self.assertFalse(
+            player_punch_hits_enemy(
+                punch_hitbox,
+                pygame.Rect(70, 110, 40, 60),
+                player_center_x,
+                facing_left=False,
+            )
+        )
 
 
 if __name__ == "__main__":

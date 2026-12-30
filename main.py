@@ -121,6 +121,14 @@ ENEMY_01_ATTACK_SHEET_PATH = (
     / "enemy_01"
     / "enemy_01_attacks.png"
 )
+ENEMY_01_HIT_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "enemies"
+    / "enemy_01"
+    / "enemy_01_hit.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -133,12 +141,16 @@ WALK_FRAME_COUNT = 5
 ENEMY_WALK_FRAME_COUNT = 8
 ENEMY_ATTACK_FRAME_COUNT = 5
 ENEMY_ATTACK_ROW_COUNT = 2
+ENEMY_HIT_FRAME_COUNT = 8
+ENEMY_01_HIT_FRAME_X_BOUNDS = (0, 116, 226, 339, 450, 558, 657, 764, 877)
 WALK_ANIMATION_FPS = 10
 ENEMY_WALK_ANIMATION_FPS = 10
 ENEMY_ATTACK_ANIMATION_FPS = 10
+ENEMY_HIT_ANIMATION_FPS = 10
 ENEMY_ATTACK_HIT_FRAME = 2
 ENEMY_ATTACK_DAMAGE = 15
 PUNCH_ANIMATION_FPS = 10
+PLAYER_PUNCH_HIT_FRAME = 2
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 ENEMY_SPEED = 90
@@ -174,6 +186,8 @@ class MapEnemy:
     attack_cooldown: float = 0.0
     attack_damage_applied: bool = False
     queued_attacks: tuple[int, ...] = ()
+    hit_animation_time: float | None = None
+    hit_facing_left: bool = True
 
 
 def choose_enemy_behavior() -> str:
@@ -242,6 +256,19 @@ def actors_are_in_contact(
     return abs(horizontal_distance) <= contact_distance
 
 
+def player_punch_hits_enemy(
+    punch_hitbox: pygame.Rect,
+    enemy_hitbox: pygame.Rect,
+    player_center_x: float,
+    facing_left: bool,
+) -> bool:
+    if not punch_hitbox.colliderect(enemy_hitbox):
+        return False
+    if facing_left:
+        return enemy_hitbox.centerx < player_center_x
+    return enemy_hitbox.centerx > player_center_x
+
+
 def enemy_attack_hits_player(
     enemy_x: float,
     enemy_lane_bottom: float,
@@ -304,6 +331,71 @@ def load_stage_background() -> tuple[pygame.Surface, pygame.Rect]:
     return background, background_rect
 
 
+def remove_connected_background(
+    image: pygame.Surface,
+    background_color: tuple[int, int, int],
+    tolerance: int = 16,
+) -> None:
+    width, height = image.get_size()
+    visited = bytearray(width * height)
+    pending: list[int] = []
+
+    def enqueue(x: int, y: int) -> None:
+        index = y * width + x
+        if not visited[index]:
+            visited[index] = 1
+            pending.append(index)
+
+    for x in range(width):
+        enqueue(x, 0)
+        enqueue(x, height - 1)
+    for y in range(height):
+        enqueue(0, y)
+        enqueue(width - 1, y)
+
+    image.lock()
+    try:
+        while pending:
+            index = pending.pop()
+            x = index % width
+            y = index // width
+            color = image.get_at((x, y))
+            if max(
+                abs(color[channel] - background_color[channel])
+                for channel in range(3)
+            ) > tolerance:
+                continue
+
+            image.set_at((x, y), (*color[:3], 0))
+            if x > 0:
+                enqueue(x - 1, y)
+            if x + 1 < width:
+                enqueue(x + 1, y)
+            if y > 0:
+                enqueue(x, y - 1)
+            if y + 1 < height:
+                enqueue(x, y + 1)
+    finally:
+        image.unlock()
+
+
+def remove_light_pixels_from_legs(image: pygame.Surface) -> None:
+    leg_top = round(image.get_height() * 0.6)
+    image.lock()
+    try:
+        for y in range(leg_top, image.get_height()):
+            for x in range(image.get_width()):
+                color = image.get_at((x, y))
+                if (
+                    color.a > 0
+                    and min(color[:3]) >= 220
+                    and max(color[:3]) - min(color[:3]) <= 32
+                ):
+                    image.set_at((x, y), (*color[:3], 0))
+    finally:
+        image.unlock()
+
+
 def load_walk_frames(
     image_path: Path = PLAYER_WALK_SHEET_PATH,
     output_size: tuple[int, int] | None = None,
@@ -313,14 +405,36 @@ def load_walk_frames(
     row_index: int = 0,
     expand_width: bool = False,
     align_right: bool = False,
+    background_color: tuple[int, int, int] | None = None,
+    frame_x_bounds: tuple[int, ...] | None = None,
 ) -> list[pygame.Surface]:
     sheet = pygame.image.load(image_path).convert_alpha()
+    if background_color is not None:
+        remove_connected_background(sheet, background_color)
     if frame_count < 1 or row_count < 1 or not 0 <= row_index < row_count:
         raise ValueError("El spritesheet debe tener filas y fotogramas válidos.")
+    if frame_x_bounds is None:
+        frame_x_bounds = tuple(
+            round(index * sheet.get_width() / frame_count)
+            for index in range(frame_count + 1)
+        )
+    elif (
+        len(frame_x_bounds) != frame_count + 1
+        or frame_x_bounds[0] != 0
+        or frame_x_bounds[-1] != sheet.get_width()
+        or any(
+            start >= end
+            for start, end in zip(frame_x_bounds, frame_x_bounds[1:])
+        )
+    ):
+        raise ValueError("Los límites de fotogramas del spritesheet no son válidos.")
     row_top = round(row_index * sheet.get_height() / row_count)
     row_bottom = round((row_index + 1) * sheet.get_height() / row_count)
     frame_height = row_bottom - row_top
-    frame_width = sheet.get_width() / frame_count
+    frame_width = max(
+        right - left
+        for left, right in zip(frame_x_bounds, frame_x_bounds[1:])
+    )
     if output_size is None:
         output_size = (
             round(frame_width * PLAYER_SCALE),
@@ -329,8 +443,8 @@ def load_walk_frames(
     source_frames = []
 
     for index in range(frame_count):
-        left = round(index * sheet.get_width() / frame_count)
-        right = round((index + 1) * sheet.get_width() / frame_count)
+        left = frame_x_bounds[index]
+        right = frame_x_bounds[index + 1]
         frame = sheet.subsurface(
             pygame.Rect(left, row_top, right - left, frame_height)
         ).copy()
@@ -522,6 +636,22 @@ def main() -> None:
         enemy_attack_right_frames.append(
             [pygame.transform.flip(frame, True, False) for frame in attack_frames]
         )
+    enemy_hit_left_frames = load_walk_frames(
+        ENEMY_01_HIT_SHEET_PATH,
+        enemy_image.get_size(),
+        enemy_height,
+        frame_count=ENEMY_HIT_FRAME_COUNT,
+        expand_width=True,
+        align_right=True,
+        background_color=(255, 255, 255),
+        frame_x_bounds=ENEMY_01_HIT_FRAME_X_BOUNDS,
+    )
+    for frame in enemy_hit_left_frames:
+        remove_light_pixels_from_legs(frame)
+    enemy_hit_right_frames = [
+        pygame.transform.flip(frame, True, False)
+        for frame in enemy_hit_left_frames
+    ]
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
     current_lane = 1
@@ -533,6 +663,7 @@ def main() -> None:
     facing_left = False
     punch_animation_time: float | None = None
     punch_animation_type: str | None = None
+    punch_hit_applied = False
     queued_punch_animations: list[str] = []
     punch_key_down = False
     punch_key_code: int | None = None
@@ -623,6 +754,7 @@ def main() -> None:
                         movement_direction = 0
                         punch_animation_time = None
                         punch_animation_type = None
+                        punch_hit_applied = False
                         queued_punch_animations.clear()
                         punch_key_down = False
                         punch_key_code = None
@@ -648,6 +780,7 @@ def main() -> None:
                                 if punch_animation_time is None:
                                     punch_animation_time = 0.0
                                     punch_animation_type = "normal"
+                                    punch_hit_applied = False
                                     queued_punch_animations.clear()
                                 else:
                                     assert punch_animation_type is not None
@@ -856,6 +989,47 @@ def main() -> None:
                         len(punch_frames_for_display[0]) - 1,
                     )
                     punch_animation_time += delta_time
+                    if (
+                        not punch_hit_applied
+                        and punch_frame_index >= PLAYER_PUNCH_HIT_FRAME
+                    ):
+                        punch_image = punch_frames_for_display[
+                            int(facing_left)
+                        ][PLAYER_PUNCH_HIT_FRAME]
+                        punch_rect = punch_image.get_rect()
+                        punch_rect.midbottom = (
+                            round(player_x + player_rect.width / 2),
+                            round(player_lane_y),
+                        )
+                        punch_hitbox = punch_image.get_bounding_rect().move(
+                            punch_rect.topleft
+                        )
+                        player_center_x = (
+                            player_x
+                            + player_collision_bounds.left
+                            + player_collision_bounds.width / 2
+                        )
+                        for enemy in enemies:
+                            enemy_rect = enemy_image.get_rect(
+                                topleft=(round(enemy.x), 0)
+                            )
+                            enemy_rect.bottom = round(enemy.lane_bottom)
+                            if player_punch_hits_enemy(
+                                punch_hitbox,
+                                enemy_rect,
+                                player_center_x,
+                                facing_left,
+                            ):
+                                enemy.hit_animation_time = 0.0
+                                enemy.hit_facing_left = (
+                                    player_center_x < enemy_rect.centerx
+                                )
+                                enemy.attack_animation = None
+                                enemy.attack_direction = None
+                                enemy.attack_time = 0.0
+                                enemy.attack_damage_applied = False
+                                enemy.queued_attacks = ()
+                        punch_hit_applied = True
                     if punch_animation_time >= (
                         len(punch_frames_for_display[0]) / PUNCH_ANIMATION_FPS
                     ):
@@ -864,9 +1038,11 @@ def main() -> None:
                                 queued_punch_animations.pop(0)
                             )
                             punch_animation_time = 0.0
+                            punch_hit_applied = False
                         else:
                             punch_animation_time = None
                             punch_animation_type = None
+                            punch_hit_applied = False
 
                 if punch_frame_index is None:
                     max_player_x = (
@@ -943,6 +1119,15 @@ def main() -> None:
                         0.0,
                         enemy.attack_cooldown - delta_time,
                     )
+                    if enemy.hit_animation_time is not None:
+                        enemy.is_moving = False
+                        enemy.animation_time = 0.0
+                        enemy.hit_animation_time += delta_time
+                        if enemy.hit_animation_time >= (
+                            ENEMY_HIT_FRAME_COUNT / ENEMY_HIT_ANIMATION_FPS
+                        ):
+                            enemy.hit_animation_time = None
+                        continue
                     horizontal_distance = (
                         player_x
                         + player_collision_bounds.left
@@ -1178,7 +1363,32 @@ def main() -> None:
                     enemy_rect.x = round(enemy.x - camera_x)
                     enemy_rect.bottom = round(enemy.lane_bottom)
                     if enemy_rect.right > 0 and enemy_rect.left < SCREEN_WIDTH:
-                        if enemy.attack_animation is not None:
+                        if enemy.hit_animation_time is not None:
+                            enemy_frame_index = min(
+                                int(
+                                    enemy.hit_animation_time
+                                    * ENEMY_HIT_ANIMATION_FPS
+                                ),
+                                ENEMY_HIT_FRAME_COUNT - 1,
+                            )
+                            enemy_frames = (
+                                enemy_hit_left_frames
+                                if enemy.hit_facing_left
+                                else enemy_hit_right_frames
+                            )
+                            enemy_image_for_display = enemy_frames[
+                                enemy_frame_index
+                            ]
+                            enemy_draw_rect = enemy_image_for_display.get_rect()
+                            if enemy.hit_facing_left:
+                                enemy_draw_rect.bottomright = (
+                                    enemy_rect.bottomright
+                                )
+                            else:
+                                enemy_draw_rect.bottomleft = (
+                                    enemy_rect.bottomleft
+                                )
+                        elif enemy.attack_animation is not None:
                             enemy_frame_index = min(
                                 int(
                                     enemy.attack_time

@@ -3,3 +3,4 @@
 | Archivo | Uso |
 | --- | --- |
 | `assets/images/menus/menu_background.png` | Imagen de fondo de pantalla completa para el menú principal. |
+| `assets/images/enemies/enemy_01/enemy_01_hit.png` | Ocho fotogramas de reacción al puñetazo para el enemigo básico 1. |
