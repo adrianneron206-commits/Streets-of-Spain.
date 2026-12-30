@@ -46,6 +46,14 @@ PLAYER_PUNCH_SHEET_PATH = (
     / "attack"
     / "el_xokas_punch.png"
 )
+PLAYER_SECOND_PUNCH_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "attack"
+    / "el_xokas_punch_2.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -180,8 +188,17 @@ def main() -> None:
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    second_punch_frames = load_walk_frames(
+        PLAYER_SECOND_PUNCH_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+    )
     punch_frames_left = [
         pygame.transform.flip(frame, True, False) for frame in punch_frames
+    ]
+    second_punch_frames_left = [
+        pygame.transform.flip(frame, True, False)
+        for frame in second_punch_frames
     ]
     player_rect = walk_frames[0].get_rect()
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
@@ -194,6 +211,8 @@ def main() -> None:
     movement_direction = 0
     facing_left = False
     punch_animation_time: float | None = None
+    punch_animation_type: str | None = None
+    second_punch_queued = False
     punch_key_down = False
     punch_key_code: int | None = None
     font = pygame.font.SysFont("arial", 32, bold=True)
@@ -279,6 +298,8 @@ def main() -> None:
                         current_screen = "characters"
                         movement_direction = 0
                         punch_animation_time = None
+                        punch_animation_type = None
+                        second_punch_queued = False
                         punch_key_down = False
                         punch_key_code = None
                         facing_left = False
@@ -297,6 +318,12 @@ def main() -> None:
                                 punch_key_code = event.key
                                 if punch_animation_time is None:
                                     punch_animation_time = 0.0
+                                    punch_animation_type = "normal"
+                                elif (
+                                    punch_animation_type == "normal"
+                                    and not second_punch_queued
+                                ):
+                                    second_punch_queued = True
                         elif event.key in (pygame.K_d, pygame.K_RIGHT):
                             movement_direction = 1
                             facing_left = False
@@ -475,17 +502,32 @@ def main() -> None:
             )
         else:
             punch_frame_index = None
+            punch_frames_for_display = (punch_frames, punch_frames_left)
             if chosen_character == 0:
                 if punch_animation_time is not None:
+                    if punch_animation_type == "second":
+                        punch_frames_for_display = (
+                            second_punch_frames,
+                            second_punch_frames_left,
+                        )
                     punch_frame_index = min(
                         int(punch_animation_time * PUNCH_ANIMATION_FPS),
-                        len(punch_frames) - 1,
+                        len(punch_frames_for_display[0]) - 1,
                     )
                     punch_animation_time += delta_time
                     if punch_animation_time >= (
-                        len(punch_frames) / PUNCH_ANIMATION_FPS
+                        len(punch_frames_for_display[0]) / PUNCH_ANIMATION_FPS
                     ):
-                        punch_animation_time = None
+                        if (
+                            punch_animation_type == "normal"
+                            and second_punch_queued
+                        ):
+                            punch_animation_type = "second"
+                            punch_animation_time = 0.0
+                            second_punch_queued = False
+                        else:
+                            punch_animation_time = None
+                            punch_animation_type = None
 
                 if punch_frame_index is None:
                     max_player_x = (
@@ -547,9 +589,7 @@ def main() -> None:
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
                 if punch_frame_index is not None:
-                    attack_frames = (
-                        punch_frames_left if facing_left else punch_frames
-                    )
+                    attack_frames = punch_frames_for_display[int(facing_left)]
                     screen.blit(attack_frames[punch_frame_index], player_rect)
                 else:
                     screen.blit(animation_frames[frame_index], player_rect)

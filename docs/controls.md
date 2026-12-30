@@ -11,5 +11,5 @@
 
 - A/D o flechas izquierda/derecha: caminar.
 - W/S: cambiar entre los carriles superior e inferior.
-- Ñ: ejecutar un puñetazo. La animación se reproduce una vez y se voltea si el personaje mira a la izquierda.
+- Ñ: ejecutar un puñetazo. Si se pulsa de nuevo durante el primer ataque, al terminar se encadena el segundo. Las animaciones se voltean si el personaje mira a la izquierda.
 - Esc: volver a la selección de personajes.
