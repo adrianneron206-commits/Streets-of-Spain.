@@ -1,4 +1,5 @@
 import random
+from dataclasses import dataclass
 from pathlib import Path
 
 import pygame
@@ -79,6 +80,14 @@ ENEMY_01_BASIC_IMAGE_PATH = (
     / "enemy_01"
     / "enemy_01_basic.png"
 )
+ENEMY_01_WALK_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "enemies"
+    / "enemy_01"
+    / "enemy_01_walk.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -88,10 +97,13 @@ CHARACTER_IMAGE_PATH = (
     / "el_xokas.png"
 )
 WALK_FRAME_COUNT = 5
+ENEMY_WALK_FRAME_COUNT = 8
 WALK_ANIMATION_FPS = 10
+ENEMY_WALK_ANIMATION_FPS = 10
 PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
+ENEMY_SPEED = 90
 LANE_POSITIONS = {
     1: SCREEN_HEIGHT - 20,
     2: SCREEN_HEIGHT - 125,
@@ -99,6 +111,13 @@ LANE_POSITIONS = {
 LANE_CHANGE_SPEED = 120
 MAX_ACTIVE_ENEMIES = 3
 ENEMY_SPAWN_INTERVAL = (2.0, 5.0)
+
+
+@dataclass
+class MapEnemy:
+    x: float
+    lane_bottom: int
+    animation_time: float = 0.0
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -129,10 +148,11 @@ def load_walk_frames(
     image_path: Path = PLAYER_WALK_SHEET_PATH,
     output_size: tuple[int, int] | None = None,
     character_height: int | None = None,
+    frame_count: int = WALK_FRAME_COUNT,
 ) -> list[pygame.Surface]:
     sheet = pygame.image.load(image_path).convert_alpha()
     frame_height = sheet.get_height()
-    frame_width = sheet.get_width() / WALK_FRAME_COUNT
+    frame_width = sheet.get_width() / frame_count
     if output_size is None:
         output_size = (
             round(frame_width * PLAYER_SCALE),
@@ -140,9 +160,9 @@ def load_walk_frames(
         )
     source_frames = []
 
-    for index in range(WALK_FRAME_COUNT):
-        left = round(index * sheet.get_width() / WALK_FRAME_COUNT)
-        right = round((index + 1) * sheet.get_width() / WALK_FRAME_COUNT)
+    for index in range(frame_count):
+        left = round(index * sheet.get_width() / frame_count)
+        right = round((index + 1) * sheet.get_width() / frame_count)
         frame = sheet.subsurface(
             pygame.Rect(left, 0, right - left, frame_height)
         ).copy()
@@ -269,6 +289,12 @@ def main() -> None:
         enemy_image,
         (enemy_width, enemy_height),
     )
+    enemy_walk_frames = load_walk_frames(
+        ENEMY_01_WALK_SHEET_PATH,
+        enemy_image.get_size(),
+        enemy_height,
+        frame_count=ENEMY_WALK_FRAME_COUNT,
+    )
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
     current_lane = 1
@@ -283,7 +309,7 @@ def main() -> None:
     queued_punch_animations: list[str] = []
     punch_key_down = False
     punch_key_code: int | None = None
-    enemy_positions: list[tuple[float, int]] = []
+    enemies: list[MapEnemy] = []
     enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
@@ -372,7 +398,7 @@ def main() -> None:
                         queued_punch_animations.clear()
                         punch_key_down = False
                         punch_key_code = None
-                        enemy_positions.clear()
+                        enemies.clear()
                         enemy_spawn_timer = random.uniform(
                             *ENEMY_SPAWN_INTERVAL
                         )
@@ -591,19 +617,6 @@ def main() -> None:
             punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
                 enemy_spawn_timer -= delta_time
-                if enemy_spawn_timer <= 0:
-                    if len(enemy_positions) < MAX_ACTIVE_ENEMIES:
-                        max_enemy_x = max(
-                            0,
-                            stage_background.get_width() - enemy_image.get_width(),
-                        )
-                        enemy_positions.append(
-                            (
-                                random.uniform(0, max_enemy_x),
-                                random.choice(tuple(LANE_POSITIONS.values())),
-                            )
-                        )
-                    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
                 if punch_animation_time is not None:
                     assert punch_animation_type is not None
                     punch_frames_for_display = punch_animations[
@@ -680,6 +693,35 @@ def main() -> None:
                 stage_background_rect.left = -round(camera_x)
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
+                for enemy in enemies:
+                    enemy.x -= ENEMY_SPEED * delta_time
+                    enemy.animation_time += delta_time
+                enemies[:] = [
+                    enemy
+                    for enemy in enemies
+                    if enemy.x + enemy_width > camera_x
+                    and enemy.x < stage_background.get_width()
+                ]
+                if enemy_spawn_timer <= 0:
+                    spawn_min_x = max(
+                        camera_x,
+                        player_x + player_rect.width + 80,
+                    )
+                    spawn_max_x = min(
+                        camera_x + SCREEN_WIDTH - enemy_width,
+                        stage_background.get_width() - enemy_width,
+                    )
+                    if (
+                        len(enemies) < MAX_ACTIVE_ENEMIES
+                        and spawn_min_x <= spawn_max_x
+                    ):
+                        enemies.append(
+                            MapEnemy(
+                                random.uniform(spawn_min_x, spawn_max_x),
+                                random.choice(tuple(LANE_POSITIONS.values())),
+                            )
+                        )
+                    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
             else:
                 stage_background_rect.left = 0
 
@@ -692,13 +734,21 @@ def main() -> None:
                 else:
                     player_image = animation_frames[frame_index]
                 actor_sprites = []
-                for enemy_x, enemy_bottom in enemy_positions:
+                for enemy in enemies:
                     enemy_rect = enemy_image.get_rect()
-                    enemy_rect.x = round(enemy_x - camera_x)
-                    enemy_rect.bottom = enemy_bottom
+                    enemy_rect.x = round(enemy.x - camera_x)
+                    enemy_rect.bottom = enemy.lane_bottom
                     if enemy_rect.right > 0 and enemy_rect.left < SCREEN_WIDTH:
+                        enemy_frame_index = (
+                            int(enemy.animation_time * ENEMY_WALK_ANIMATION_FPS)
+                            % len(enemy_walk_frames)
+                        )
                         actor_sprites.append(
-                            (enemy_rect.bottom, enemy_image, enemy_rect)
+                            (
+                                enemy_rect.bottom,
+                                enemy_walk_frames[enemy_frame_index],
+                                enemy_rect,
+                            )
                         )
                 actor_sprites.append(
                     (player_rect.bottom, player_image, player_rect)
