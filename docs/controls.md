@@ -12,5 +12,5 @@
 - A/D o flechas izquierda/derecha: caminar.
 - W/S: cambiar entre los carriles superior e inferior.
 - Ñ: ejecutar un puñetazo. Las pulsaciones durante el combo encadenan hasta cuatro ataques: el segundo, el tercero y, con una cuarta pulsación, el último. Las animaciones se voltean si el personaje mira a la izquierda.
-- Vida: el jugador empieza con tres segmentos. Al recibir el impacto de un ataque enemigo en el mismo carril pierde uno; al agotarse, la barra desaparece.
+- Vida: el jugador empieza con 300 puntos, repartidos en tres tramos de 100 (verde, amarillo y naranja). Cada golpe enemigo resta 15; la barra se vacía con una animación y desaparece al llegar a cero.
 - Esc: volver a la selección de personajes.

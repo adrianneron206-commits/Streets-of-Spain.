@@ -5,11 +5,12 @@ class HealthBar:
     def __init__(self, x: int, y: int) -> None:
         self.x = x
         self.y = y
-        self.max_health = 3
+        self.max_health = 300
         self.health = self.max_health
-        self.width = 90
+        self.displayed_health = float(self.max_health)
+        self.animation_speed = 60.0
+        self.width = 276
         self.height = 16
-        self.gap = 3
         self.colors = (
             (37, 211, 102),
             (245, 211, 40),
@@ -18,26 +19,47 @@ class HealthBar:
         self.label_font = pygame.font.SysFont("arial", 18, bold=True)
         self.health_font = pygame.font.SysFont("arial", 16, bold=True)
 
-    def take_damage(self) -> None:
-        if self.health > 0:
-            self.health -= 1
+    def take_damage(self, amount: int) -> None:
+        if amount < 0:
+            raise ValueError("El daño no puede ser negativo.")
+        self.health = max(0, self.health - amount)
 
-    def heal(self) -> None:
-        if self.health < self.max_health:
-            self.health += 1
+    def heal(self, amount: int = 1) -> None:
+        if amount < 0:
+            raise ValueError("La curación no puede ser negativa.")
+        self.health = min(self.max_health, self.health + amount)
+
+    def reset(self) -> None:
+        self.health = self.max_health
+        self.displayed_health = float(self.max_health)
+
+    def update(self, delta_time: float) -> None:
+        if delta_time < 0:
+            raise ValueError("El tiempo de actualización no puede ser negativo.")
+        step = self.animation_speed * delta_time
+        if self.displayed_health > self.health:
+            self.displayed_health = max(self.health, self.displayed_health - step)
+        elif self.displayed_health < self.health:
+            self.displayed_health = min(self.health, self.displayed_health + step)
+
+    def _health_color(self) -> tuple[int, int, int]:
+        if self.displayed_health > self.max_health * 2 / 3:
+            return self.colors[0]
+        if self.displayed_health > self.max_health / 3:
+            return self.colors[1]
+        return self.colors[2]
 
     def draw(self, screen: pygame.Surface) -> None:
-        if self.health <= 0:
+        if self.displayed_health <= 0:
             return
 
         player_label = self.label_font.render("PLAYER 1", True, (255, 255, 255))
         screen.blit(player_label, (self.x, self.y - 25))
 
-        health_color = self.colors[self.max_health - self.health]
         health_label = self.health_font.render(
-            f"x{self.health} VIDA",
+            f"{self.health}/{self.max_health} VIDA",
             True,
-            health_color,
+            self._health_color(),
         )
         screen.blit(
             health_label,
@@ -46,14 +68,15 @@ class HealthBar:
             ),
         )
 
-        for index in range(self.max_health):
-            bar_rect = pygame.Rect(
-                self.x + index * (self.width + self.gap),
+        bar_rect = pygame.Rect(self.x, self.y, self.width, self.height)
+        pygame.draw.rect(screen, (40, 40, 40), bar_rect)
+        fill_width = round(self.width * self.displayed_health / self.max_health)
+        if fill_width > 0:
+            fill_rect = pygame.Rect(
+                self.x,
                 self.y,
-                self.width,
+                fill_width,
                 self.height,
             )
-            pygame.draw.rect(screen, (40, 40, 40), bar_rect)
-            if index < self.health:
-                pygame.draw.rect(screen, self.colors[index], bar_rect)
-            pygame.draw.rect(screen, (255, 255, 255), bar_rect, 2)
+            pygame.draw.rect(screen, self._health_color(), fill_rect)
+        pygame.draw.rect(screen, (255, 255, 255), bar_rect, 2)

@@ -121,6 +121,7 @@ WALK_ANIMATION_FPS = 10
 ENEMY_WALK_ANIMATION_FPS = 10
 ENEMY_ATTACK_ANIMATION_FPS = 10
 ENEMY_ATTACK_HIT_FRAME = 2
+ENEMY_ATTACK_DAMAGE = 15
 PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
@@ -452,6 +453,7 @@ def main() -> None:
 
     while running:
         delta_time = clock.tick(FPS) / 1000
+        health_bar.update(delta_time)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -490,7 +492,7 @@ def main() -> None:
                         enemy_spawn_timer = random.uniform(
                             *ENEMY_SPAWN_INTERVAL
                         )
-                        health_bar.health = health_bar.max_health
+                        health_bar.reset()
                         damage_cooldown = 0.0
                         facing_left = False
                         current_lane = 1
@@ -811,7 +813,7 @@ def main() -> None:
                                 <= ENEMY_ATTACK_RANGE
                                 and damage_cooldown == 0
                             ):
-                                health_bar.take_damage()
+                                health_bar.take_damage(ENEMY_ATTACK_DAMAGE)
                                 damage_cooldown = PLAYER_DAMAGE_COOLDOWN
                             enemy.attack_damage_applied = True
                         if enemy.attack_time >= (
