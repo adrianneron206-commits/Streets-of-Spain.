@@ -31,6 +31,14 @@ class HealthBarTests(unittest.TestCase):
         health_bar.update(0.1)
         self.assertEqual(health_bar.displayed_health, 294)
 
+    def test_two_simultaneous_enemy_hits_each_remove_fifteen_health(self) -> None:
+        health_bar = HealthBar(10, 30)
+
+        health_bar.take_damage(15)
+        health_bar.take_damage(15)
+
+        self.assertEqual(health_bar.health, 270)
+
     def test_bar_changes_color_and_hides_after_animated_death(self) -> None:
         health_bar = HealthBar(10, 30)
         screen = pygame.Surface((400, 100))

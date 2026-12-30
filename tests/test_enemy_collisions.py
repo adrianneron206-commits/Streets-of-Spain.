@@ -1,6 +1,10 @@
 import unittest
 
-from main import actors_are_in_contact, stop_before_horizontal_collision
+from main import (
+    actors_are_in_contact,
+    enemy_attack_hits_player,
+    stop_before_horizontal_collision,
+)
 
 
 class EnemyCollisionTests(unittest.TestCase):
@@ -24,6 +28,15 @@ class EnemyCollisionTests(unittest.TestCase):
         self.assertTrue(actors_are_in_contact(50, 68, 64, 16))
         self.assertTrue(actors_are_in_contact(-50, 68, 64, 16))
         self.assertFalse(actors_are_in_contact(51, 68, 64, 16))
+
+    def test_each_enemy_checks_its_own_hit_and_lane(self) -> None:
+        hits = [
+            enemy_attack_hits_player(enemy_x, 700, 100, 700, 64, 68)
+            for enemy_x in (52, 52)
+        ]
+        self.assertEqual(hits, [True, True])
+        self.assertFalse(enemy_attack_hits_player(51, 700, 100, 700, 64, 68))
+        self.assertFalse(enemy_attack_hits_player(52, 595, 100, 700, 64, 68))
 
 
 if __name__ == "__main__":

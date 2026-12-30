@@ -54,6 +54,34 @@ class EnemyAttackAnimationTests(unittest.TestCase):
                 )
             )
 
+    def test_enemy_idle_poses_load_with_enemy_dimensions(self) -> None:
+        player_frames = main.load_walk_frames()
+        enemy_image = pygame.image.load(
+            main.ENEMY_01_BASIC_IMAGE_PATH
+        ).convert_alpha()
+        enemy_image = enemy_image.subsurface(
+            enemy_image.get_bounding_rect()
+        ).copy()
+        character_height = player_frames[0].get_bounding_rect().height
+        enemy_width = round(
+            enemy_image.get_width() * character_height / enemy_image.get_height()
+        )
+        output_size = (enemy_width, character_height)
+
+        for image_path in (
+            main.ENEMY_01_IDLE_LEFT_IMAGE_PATH,
+            main.ENEMY_01_IDLE_RIGHT_IMAGE_PATH,
+        ):
+            frame = main.load_walk_frames(
+                image_path,
+                output_size,
+                character_height,
+                frame_count=1,
+            )[0]
+
+            self.assertEqual(frame.get_size(), output_size)
+            self.assertEqual(frame.get_at((0, 0)).a, 0)
+
     def test_enemy_attack_sequence_is_randomly_a_single_hit_or_a_combo(self) -> None:
         with (
             patch.object(main.random, "random", return_value=0.25),
