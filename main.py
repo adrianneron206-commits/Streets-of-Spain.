@@ -126,9 +126,9 @@ PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 ENEMY_SPEED = 90
-ENEMY_ATTACK_RANGE = 140
 ENEMY_ATTACK_COOLDOWN = (0.6, 1.1)
 PLAYER_DAMAGE_COOLDOWN = 0.8
+ACTOR_COLLISION_OVERLAP = 16
 LANE_POSITIONS = {
     1: SCREEN_HEIGHT - 20,
     2: SCREEN_HEIGHT - 125,
@@ -156,6 +156,51 @@ def choose_enemy_attack_sequence() -> tuple[int, ...]:
     if random.random() < 0.5:
         return (random.randrange(ENEMY_ATTACK_ROW_COUNT),)
     return tuple(random.sample(range(ENEMY_ATTACK_ROW_COUNT), ENEMY_ATTACK_ROW_COUNT))
+
+
+def stop_before_horizontal_collision(
+    current_x: float,
+    next_x: float,
+    actor_width: int,
+    obstacle_x: float,
+    obstacle_width: int,
+    overlap: int = 0,
+) -> float:
+    overlap = min(overlap, (actor_width - 1) // 2, (obstacle_width - 1) // 2)
+    if next_x > current_x:
+        if (
+            current_x + actor_width <= obstacle_x
+            and next_x + actor_width > obstacle_x
+        ):
+            return obstacle_x - actor_width + overlap
+        if (
+            current_x < obstacle_x
+            and current_x + actor_width > obstacle_x
+        ):
+            return current_x
+    elif next_x < current_x:
+        obstacle_right = obstacle_x + obstacle_width
+        if current_x >= obstacle_right and next_x < obstacle_right:
+            return obstacle_right - overlap
+        if (
+            current_x < obstacle_right
+            and current_x + actor_width > obstacle_right
+        ):
+            return current_x
+    return next_x
+
+
+def actors_are_in_contact(
+    horizontal_distance: float,
+    actor_width: int,
+    obstacle_width: int,
+    overlap: int,
+) -> bool:
+    contact_distance = max(
+        0.0,
+        (actor_width + obstacle_width) / 2 - overlap,
+    )
+    return abs(horizontal_distance) <= contact_distance
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -286,11 +331,16 @@ def main() -> None:
     background, background_rect = load_menu_background()
     stage_background, stage_background_rect = load_stage_background()
     walk_frames = load_walk_frames()
+    player_collision_bounds = walk_frames[0].get_bounding_rect()
+    for frame in walk_frames[1:]:
+        player_collision_bounds.union_ip(frame.get_bounding_rect())
     walk_frames_left = load_walk_frames(
         PLAYER_WALK_LEFT_SHEET_PATH,
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    for frame in walk_frames_left:
+        player_collision_bounds.union_ip(frame.get_bounding_rect())
     punch_frames = load_walk_frames(
         PLAYER_PUNCH_SHEET_PATH,
         walk_frames[0].get_size(),
@@ -744,9 +794,6 @@ def main() -> None:
                             + movement_direction * PLAYER_SPEED * delta_time,
                         ),
                     )
-                    horizontal_movement = next_player_x != player_x
-                    if horizontal_movement:
-                        player_x = next_player_x
                     if player_lane_y < target_lane_y:
                         player_lane_y = min(
                             target_lane_y,
@@ -758,6 +805,25 @@ def main() -> None:
                             player_lane_y - LANE_CHANGE_SPEED * delta_time,
                         )
                     lane_movement = player_lane_y != target_lane_y
+                    for enemy in enemies:
+                        if enemy.lane_bottom == round(player_lane_y):
+                            next_player_collision_x = (
+                                stop_before_horizontal_collision(
+                                    player_x + player_collision_bounds.left,
+                                    next_player_x
+                                    + player_collision_bounds.left,
+                                    player_collision_bounds.width,
+                                    enemy.x,
+                                    enemy_width,
+                                    ACTOR_COLLISION_OVERLAP,
+                                )
+                            )
+                            next_player_x = (
+                                next_player_collision_x
+                                - player_collision_bounds.left
+                            )
+                    horizontal_movement = next_player_x != player_x
+                    player_x = next_player_x
                 else:
                     horizontal_movement = False
                     lane_movement = False
@@ -794,7 +860,8 @@ def main() -> None:
                     )
                     horizontal_distance = (
                         player_x
-                        + player_rect.width / 2
+                        + player_collision_bounds.left
+                        + player_collision_bounds.width / 2
                         - enemy.x
                         - enemy_width / 2
                     )
@@ -809,8 +876,12 @@ def main() -> None:
                         ):
                             if (
                                 same_lane
-                                and abs(horizontal_distance)
-                                <= ENEMY_ATTACK_RANGE
+                                and actors_are_in_contact(
+                                    horizontal_distance,
+                                    player_collision_bounds.width,
+                                    enemy_width,
+                                    ACTOR_COLLISION_OVERLAP,
+                                )
                                 and damage_cooldown == 0
                             ):
                                 health_bar.take_damage(ENEMY_ATTACK_DAMAGE)
@@ -834,7 +905,12 @@ def main() -> None:
                                 )
                         continue
 
-                    if same_lane and abs(horizontal_distance) <= ENEMY_ATTACK_RANGE:
+                    if same_lane and actors_are_in_contact(
+                        horizontal_distance,
+                        player_collision_bounds.width,
+                        enemy_width,
+                        ACTOR_COLLISION_OVERLAP,
+                    ):
                         if enemy.attack_cooldown == 0:
                             enemy.queued_attacks = choose_enemy_attack_sequence()
                             enemy.attack_animation = enemy.queued_attacks[0]
@@ -848,7 +924,19 @@ def main() -> None:
                             enemy.attack_time = 0.0
                             enemy.attack_damage_applied = False
                     else:
-                        enemy.x += enemy.direction * ENEMY_SPEED * delta_time
+                        next_enemy_x = (
+                            enemy.x + enemy.direction * ENEMY_SPEED * delta_time
+                        )
+                        if same_lane:
+                            next_enemy_x = stop_before_horizontal_collision(
+                                enemy.x,
+                                next_enemy_x,
+                                enemy_width,
+                                player_x + player_collision_bounds.left,
+                                player_collision_bounds.width,
+                                ACTOR_COLLISION_OVERLAP,
+                            )
+                        enemy.x = next_enemy_x
                 enemies[:] = [
                     enemy
                     for enemy in enemies
