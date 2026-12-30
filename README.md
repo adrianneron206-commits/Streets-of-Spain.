@@ -58,6 +58,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/player/attack/el_xokas_punch_4.png`: animación del cuarto y último puñetazo, que se encadena con una cuarta pulsación de Ñ durante el combo.
 - `images/enemies/enemy_01/enemy_01_basic.png`: imagen base del enemigo básico 1.
 - `images/enemies/enemy_01/enemy_01_walk.png` y `enemy_01_walk_right.png`: animaciones de ocho fotogramas del enemigo básico 1 para caminar a izquierda y derecha.
+- `images/enemies/enemy_01/enemy_01_attacks.png`: dos animaciones de cinco fotogramas para los ataques del enemigo básico 1.
 - `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.

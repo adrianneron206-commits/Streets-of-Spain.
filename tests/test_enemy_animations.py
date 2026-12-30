@@ -1,0 +1,72 @@
+import os
+import unittest
+from unittest.mock import patch
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+import pygame
+
+import main
+
+
+class EnemyAttackAnimationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.init()
+        pygame.display.set_mode((1, 1))
+
+    def test_attack_frames_keep_the_enemy_height(self) -> None:
+        player_frames = main.load_walk_frames()
+        enemy_image = pygame.image.load(
+            main.ENEMY_01_BASIC_IMAGE_PATH
+        ).convert_alpha()
+        enemy_image = enemy_image.subsurface(
+            enemy_image.get_bounding_rect()
+        ).copy()
+        enemy_height = player_frames[0].get_bounding_rect().height
+        enemy_width = round(
+            enemy_image.get_width() * enemy_height / enemy_image.get_height()
+        )
+
+        for row_index in range(main.ENEMY_ATTACK_ROW_COUNT):
+            frames = main.load_walk_frames(
+                main.ENEMY_01_ATTACK_SHEET_PATH,
+                (enemy_width, enemy_height),
+                enemy_height,
+                frame_count=main.ENEMY_ATTACK_FRAME_COUNT,
+                row_count=main.ENEMY_ATTACK_ROW_COUNT,
+                row_index=row_index,
+                expand_width=True,
+                align_right=True,
+            )
+
+            self.assertEqual(len(frames), main.ENEMY_ATTACK_FRAME_COUNT)
+            self.assertTrue(
+                all(
+                    frame.get_bounding_rect().height == enemy_height
+                    for frame in frames
+                )
+            )
+            self.assertTrue(
+                all(
+                    frame.get_bounding_rect().right == frame.get_width()
+                    for frame in frames
+                )
+            )
+
+    def test_enemy_attack_sequence_is_randomly_a_single_hit_or_a_combo(self) -> None:
+        with (
+            patch.object(main.random, "random", return_value=0.25),
+            patch.object(main.random, "randrange", return_value=1),
+        ):
+            self.assertEqual(main.choose_enemy_attack_sequence(), (1,))
+
+        with (
+            patch.object(main.random, "random", return_value=0.75),
+            patch.object(main.random, "sample", return_value=[1, 0]),
+        ):
+            self.assertEqual(main.choose_enemy_attack_sequence(), (1, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()

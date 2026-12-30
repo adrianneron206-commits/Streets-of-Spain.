@@ -97,6 +97,14 @@ ENEMY_01_WALK_RIGHT_SHEET_PATH = (
     / "enemy_01"
     / "enemy_01_walk_right.png"
 )
+ENEMY_01_ATTACK_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "enemies"
+    / "enemy_01"
+    / "enemy_01_attacks.png"
+)
 CHARACTER_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -107,12 +115,18 @@ CHARACTER_IMAGE_PATH = (
 )
 WALK_FRAME_COUNT = 5
 ENEMY_WALK_FRAME_COUNT = 8
+ENEMY_ATTACK_FRAME_COUNT = 5
+ENEMY_ATTACK_ROW_COUNT = 2
 WALK_ANIMATION_FPS = 10
 ENEMY_WALK_ANIMATION_FPS = 10
+ENEMY_ATTACK_ANIMATION_FPS = 10
+ENEMY_ATTACK_HIT_FRAME = 2
 PUNCH_ANIMATION_FPS = 10
 PLAYER_SPEED = 150
 PLAYER_SCALE = 1.15
 ENEMY_SPEED = 90
+ENEMY_ATTACK_RANGE = 140
+ENEMY_ATTACK_COOLDOWN = (0.6, 1.1)
 PLAYER_DAMAGE_COOLDOWN = 0.8
 LANE_POSITIONS = {
     1: SCREEN_HEIGHT - 20,
@@ -129,6 +143,18 @@ class MapEnemy:
     lane_bottom: int
     direction: int
     animation_time: float = 0.0
+    attack_animation: int | None = None
+    attack_direction: int | None = None
+    attack_time: float = 0.0
+    attack_cooldown: float = 0.0
+    attack_damage_applied: bool = False
+    queued_attacks: tuple[int, ...] = ()
+
+
+def choose_enemy_attack_sequence() -> tuple[int, ...]:
+    if random.random() < 0.5:
+        return (random.randrange(ENEMY_ATTACK_ROW_COUNT),)
+    return tuple(random.sample(range(ENEMY_ATTACK_ROW_COUNT), ENEMY_ATTACK_ROW_COUNT))
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -160,9 +186,17 @@ def load_walk_frames(
     output_size: tuple[int, int] | None = None,
     character_height: int | None = None,
     frame_count: int = WALK_FRAME_COUNT,
+    row_count: int = 1,
+    row_index: int = 0,
+    expand_width: bool = False,
+    align_right: bool = False,
 ) -> list[pygame.Surface]:
     sheet = pygame.image.load(image_path).convert_alpha()
-    frame_height = sheet.get_height()
+    if frame_count < 1 or row_count < 1 or not 0 <= row_index < row_count:
+        raise ValueError("El spritesheet debe tener filas y fotogramas válidos.")
+    row_top = round(row_index * sheet.get_height() / row_count)
+    row_bottom = round((row_index + 1) * sheet.get_height() / row_count)
+    frame_height = row_bottom - row_top
     frame_width = sheet.get_width() / frame_count
     if output_size is None:
         output_size = (
@@ -175,7 +209,7 @@ def load_walk_frames(
         left = round(index * sheet.get_width() / frame_count)
         right = round((index + 1) * sheet.get_width() / frame_count)
         frame = sheet.subsurface(
-            pygame.Rect(left, 0, right - left, frame_height)
+            pygame.Rect(left, row_top, right - left, frame_height)
         ).copy()
         bounds = frame.get_bounding_rect()
         if bounds.width == 0 or bounds.height == 0:
@@ -187,6 +221,16 @@ def load_walk_frames(
             output_size[1],
             round(max(frame.get_height() for frame in source_frames) * PLAYER_SCALE),
         )
+    if expand_width:
+        required_width = max(
+            round(
+                frame.get_width()
+                * character_height
+                / frame.get_height()
+            )
+            for frame in source_frames
+        )
+        output_size = (max(output_size[0], required_width), output_size[1])
 
     frames = []
     for source_frame in source_frames:
@@ -206,7 +250,11 @@ def load_walk_frames(
         canvas.blit(
             frame,
             (
-                (output_size[0] - frame_size[0]) // 2,
+                (
+                    output_size[0] - frame_size[0]
+                    if align_right
+                    else (output_size[0] - frame_size[0]) // 2
+                ),
                 output_size[1] - frame_size[1],
             ),
         )
@@ -246,21 +294,25 @@ def main() -> None:
         PLAYER_PUNCH_SHEET_PATH,
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
+        expand_width=True,
     )
     second_punch_frames = load_walk_frames(
         PLAYER_SECOND_PUNCH_SHEET_PATH,
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
+        expand_width=True,
     )
     third_punch_frames = load_walk_frames(
         PLAYER_THIRD_PUNCH_SHEET_PATH,
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
+        expand_width=True,
     )
     fourth_punch_frames = load_walk_frames(
         PLAYER_FOURTH_PUNCH_SHEET_PATH,
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
+        expand_width=True,
     )
     punch_frames_left = [
         pygame.transform.flip(frame, True, False) for frame in punch_frames
@@ -313,6 +365,23 @@ def main() -> None:
         enemy_height,
         frame_count=ENEMY_WALK_FRAME_COUNT,
     )
+    enemy_attack_left_frames: list[list[pygame.Surface]] = []
+    enemy_attack_right_frames: list[list[pygame.Surface]] = []
+    for row_index in range(ENEMY_ATTACK_ROW_COUNT):
+        attack_frames = load_walk_frames(
+            ENEMY_01_ATTACK_SHEET_PATH,
+            enemy_image.get_size(),
+            enemy_height,
+            frame_count=ENEMY_ATTACK_FRAME_COUNT,
+            row_count=ENEMY_ATTACK_ROW_COUNT,
+            row_index=row_index,
+            expand_width=True,
+            align_right=True,
+        )
+        enemy_attack_left_frames.append(attack_frames)
+        enemy_attack_right_frames.append(
+            [pygame.transform.flip(frame, True, False) for frame in attack_frames]
+        )
     player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
     player_x = float(player_rect.x)
     current_lane = 1
@@ -716,8 +785,68 @@ def main() -> None:
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
                 for enemy in enemies:
-                    enemy.x += enemy.direction * ENEMY_SPEED * delta_time
                     enemy.animation_time += delta_time
+                    enemy.attack_cooldown = max(
+                        0.0,
+                        enemy.attack_cooldown - delta_time,
+                    )
+                    horizontal_distance = (
+                        player_x
+                        + player_rect.width / 2
+                        - enemy.x
+                        - enemy_width / 2
+                    )
+                    same_lane = enemy.lane_bottom == player_rect.bottom
+                    if enemy.attack_animation is not None:
+                        enemy.attack_time += delta_time
+                        if (
+                            not enemy.attack_damage_applied
+                            and enemy.attack_time
+                            >= ENEMY_ATTACK_HIT_FRAME
+                            / ENEMY_ATTACK_ANIMATION_FPS
+                        ):
+                            if (
+                                same_lane
+                                and abs(horizontal_distance)
+                                <= ENEMY_ATTACK_RANGE
+                                and damage_cooldown == 0
+                            ):
+                                health_bar.take_damage()
+                                damage_cooldown = PLAYER_DAMAGE_COOLDOWN
+                            enemy.attack_damage_applied = True
+                        if enemy.attack_time >= (
+                            ENEMY_ATTACK_FRAME_COUNT
+                            / ENEMY_ATTACK_ANIMATION_FPS
+                        ):
+                            if enemy.queued_attacks:
+                                enemy.attack_animation = enemy.queued_attacks[0]
+                                enemy.queued_attacks = enemy.queued_attacks[1:]
+                                enemy.attack_time = 0.0
+                                enemy.attack_damage_applied = False
+                            else:
+                                enemy.attack_animation = None
+                                enemy.attack_direction = None
+                                enemy.attack_time = 0.0
+                                enemy.attack_cooldown = random.uniform(
+                                    *ENEMY_ATTACK_COOLDOWN
+                                )
+                        continue
+
+                    if same_lane and abs(horizontal_distance) <= ENEMY_ATTACK_RANGE:
+                        if enemy.attack_cooldown == 0:
+                            enemy.queued_attacks = choose_enemy_attack_sequence()
+                            enemy.attack_animation = enemy.queued_attacks[0]
+                            enemy.queued_attacks = enemy.queued_attacks[1:]
+                            if horizontal_distance > 0:
+                                enemy.attack_direction = 1
+                            elif horizontal_distance < 0:
+                                enemy.attack_direction = -1
+                            else:
+                                enemy.attack_direction = enemy.direction
+                            enemy.attack_time = 0.0
+                            enemy.attack_damage_applied = False
+                    else:
+                        enemy.x += enemy.direction * ENEMY_SPEED * delta_time
                 enemies[:] = [
                     enemy
                     for enemy in enemies
@@ -725,51 +854,31 @@ def main() -> None:
                     and enemy.x < camera_x + SCREEN_WIDTH
                     and enemy.x < stage_background.get_width()
                 ]
-                if damage_cooldown == 0:
-                    for enemy in enemies:
-                        enemy_rect = enemy_image.get_rect()
-                        enemy_rect.x = round(enemy.x - camera_x)
-                        enemy_rect.bottom = enemy.lane_bottom
-                        if (
-                            enemy.lane_bottom == player_rect.bottom
-                            and enemy_rect.colliderect(player_rect)
-                        ):
-                            health_bar.take_damage()
-                            damage_cooldown = PLAYER_DAMAGE_COOLDOWN
-                            enemies.remove(enemy)
-                            break
                 if enemy_spawn_timer <= 0:
-                    right_spawn_min = max(
-                        camera_x, player_x + player_rect.width + 80
-                    )
-                    right_spawn_max = min(
+                    spawn_min_x = camera_x
+                    spawn_max_x = min(
                         camera_x + SCREEN_WIDTH - enemy_width,
                         stage_background.get_width() - enemy_width,
                     )
-                    left_spawn_min = camera_x
                     left_spawn_max = min(
-                        camera_x + SCREEN_WIDTH - enemy_width,
+                        spawn_max_x,
                         player_x - enemy_width - 80,
-                        stage_background.get_width() - enemy_width,
+                    )
+                    right_spawn_min = max(
+                        spawn_min_x,
+                        player_x + player_rect.width + 80,
                     )
                     spawn_options = []
-                    if right_spawn_min <= right_spawn_max:
-                        spawn_options.append(
-                            (-1, right_spawn_min, right_spawn_max)
-                        )
-                    if left_spawn_min <= left_spawn_max:
-                        spawn_options.append(
-                            (1, left_spawn_min, left_spawn_max)
-                        )
+                    if spawn_min_x <= left_spawn_max:
+                        spawn_options.append((spawn_min_x, left_spawn_max))
+                    if right_spawn_min <= spawn_max_x:
+                        spawn_options.append((right_spawn_min, spawn_max_x))
                     if len(enemies) < MAX_ACTIVE_ENEMIES and spawn_options:
-                        direction, spawn_min_x, spawn_max_x = random.choice(
-                            spawn_options
-                        )
                         enemies.append(
                             MapEnemy(
-                                random.uniform(spawn_min_x, spawn_max_x),
+                                random.uniform(*random.choice(spawn_options)),
                                 random.choice(tuple(LANE_POSITIONS.values())),
-                                direction,
+                                random.choice((-1, 1)),
                             )
                         )
                     enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
@@ -782,32 +891,69 @@ def main() -> None:
                     player_image = punch_frames_for_display[int(facing_left)][
                         punch_frame_index
                     ]
+                    player_draw_rect = player_image.get_rect()
+                    player_draw_rect.midbottom = player_rect.midbottom
                 else:
                     player_image = animation_frames[frame_index]
+                    player_draw_rect = player_rect
                 actor_sprites = []
                 for enemy in enemies:
                     enemy_rect = enemy_image.get_rect()
                     enemy_rect.x = round(enemy.x - camera_x)
                     enemy_rect.bottom = enemy.lane_bottom
                     if enemy_rect.right > 0 and enemy_rect.left < SCREEN_WIDTH:
-                        enemy_frame_index = (
-                            int(enemy.animation_time * ENEMY_WALK_ANIMATION_FPS)
-                            % ENEMY_WALK_FRAME_COUNT
-                        )
-                        enemy_frames = (
-                            enemy_walk_left_frames
-                            if enemy.direction < 0
-                            else enemy_walk_right_frames
-                        )
+                        if enemy.attack_animation is not None:
+                            enemy_frame_index = min(
+                                int(
+                                    enemy.attack_time
+                                    * ENEMY_ATTACK_ANIMATION_FPS
+                                ),
+                                ENEMY_ATTACK_FRAME_COUNT - 1,
+                            )
+                            attack_direction = (
+                                enemy.attack_direction
+                                if enemy.attack_direction is not None
+                                else enemy.direction
+                            )
+                            enemy_frames = (
+                                enemy_attack_left_frames
+                                if attack_direction < 0
+                                else enemy_attack_right_frames
+                            )[enemy.attack_animation]
+                            enemy_image_for_display = enemy_frames[
+                                enemy_frame_index
+                            ]
+                            enemy_draw_rect = enemy_image_for_display.get_rect()
+                            if attack_direction < 0:
+                                enemy_draw_rect.bottomright = enemy_rect.bottomright
+                            else:
+                                enemy_draw_rect.bottomleft = enemy_rect.bottomleft
+                        else:
+                            enemy_frame_index = (
+                                int(
+                                    enemy.animation_time
+                                    * ENEMY_WALK_ANIMATION_FPS
+                                )
+                                % ENEMY_WALK_FRAME_COUNT
+                            )
+                            enemy_frames = (
+                                enemy_walk_left_frames
+                                if enemy.direction < 0
+                                else enemy_walk_right_frames
+                            )
+                            enemy_image_for_display = enemy_frames[
+                                enemy_frame_index
+                            ]
+                            enemy_draw_rect = enemy_rect
                         actor_sprites.append(
                             (
                                 enemy_rect.bottom,
-                                enemy_frames[enemy_frame_index],
-                                enemy_rect,
+                                enemy_image_for_display,
+                                enemy_draw_rect,
                             )
                         )
                 actor_sprites.append(
-                    (player_rect.bottom, player_image, player_rect)
+                    (player_rect.bottom, player_image, player_draw_rect)
                 )
                 for _, sprite, sprite_rect in sorted(
                     actor_sprites,
