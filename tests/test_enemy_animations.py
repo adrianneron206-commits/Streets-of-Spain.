@@ -168,6 +168,32 @@ class EnemyAttackAnimationTests(unittest.TestCase):
             round(enemy_width * 1.5),
         )
 
+    def test_player_damage_animation_loads_eight_transparent_frames(self) -> None:
+        walk_frames = main.load_walk_frames()
+        player_height = walk_frames[0].get_bounding_rect().height
+        frames = main.load_walk_frames(
+            main.PLAYER_DAMAGE_SHEET_PATH,
+            walk_frames[0].get_size(),
+            player_height,
+            frame_count=main.PLAYER_DAMAGE_FRAME_COUNT,
+            expand_width=True,
+            background_color=(255, 255, 255),
+            scale_frames_uniformly=True,
+        )
+
+        self.assertEqual(len(frames), main.PLAYER_DAMAGE_FRAME_COUNT)
+        self.assertTrue(
+            all(
+                frame.get_height() == walk_frames[0].get_height()
+                for frame in frames
+            )
+        )
+        self.assertLessEqual(
+            max(frame.get_bounding_rect().height for frame in frames),
+            player_height,
+        )
+        self.assertTrue(all(frame.get_at((0, 0)).a == 0 for frame in frames))
+
     def test_enemy_attack_sequence_is_randomly_a_single_hit_or_a_combo(self) -> None:
         with (
             patch.object(main.random, "random", return_value=0.25),

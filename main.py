@@ -41,6 +41,14 @@ PLAYER_WALK_LEFT_SHEET_PATH = (
     / "walk"
     / "el_xokas_walk_left.png"
 )
+PLAYER_DAMAGE_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "damage"
+    / "el_xokas_damage.png"
+)
 ENEMY_01_IDLE_LEFT_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -161,6 +169,8 @@ ENEMY_DEATH_ANIMATION_DURATION = 2.0
 ENEMY_ATTACK_HIT_FRAME = 2
 ENEMY_ATTACK_DAMAGE = 15
 ENEMY_01_HEALTH = 4
+PLAYER_DAMAGE_FRAME_COUNT = 8
+PLAYER_DAMAGE_ANIMATION_FPS = 10
 PUNCH_ANIMATION_FPS = 10
 PLAYER_PUNCH_HIT_FRAME = 2
 PLAYER_SPEED = 150
@@ -581,6 +591,19 @@ def main() -> None:
         walk_frames[0].get_size(),
         walk_frames[0].get_bounding_rect().height,
     )
+    player_damage_frames_left = load_walk_frames(
+        PLAYER_DAMAGE_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+        frame_count=PLAYER_DAMAGE_FRAME_COUNT,
+        expand_width=True,
+        background_color=(255, 255, 255),
+        scale_frames_uniformly=True,
+    )
+    player_damage_frames_right = [
+        pygame.transform.flip(frame, True, False)
+        for frame in player_damage_frames_left
+    ]
     for frame in walk_frames_left:
         player_collision_bounds.union_ip(frame.get_bounding_rect())
     punch_frames = load_walk_frames(
@@ -726,6 +749,8 @@ def main() -> None:
     walk_animation_time = 0.0
     movement_direction = 0
     facing_left = False
+    player_damage_animation_time: float | None = None
+    player_damage_facing_left = False
     punch_animation_time: float | None = None
     punch_animation_type: str | None = None
     punch_hit_applied = False
@@ -788,6 +813,12 @@ def main() -> None:
     while running:
         delta_time = clock.tick(FPS) / 1000
         health_bar.update(delta_time)
+        if player_damage_animation_time is not None:
+            player_damage_animation_time += delta_time
+            if player_damage_animation_time >= (
+                PLAYER_DAMAGE_FRAME_COUNT / PLAYER_DAMAGE_ANIMATION_FPS
+            ):
+                player_damage_animation_time = None
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -817,6 +848,7 @@ def main() -> None:
                     if event.key == pygame.K_ESCAPE:
                         current_screen = "characters"
                         movement_direction = 0
+                        player_damage_animation_time = None
                         punch_animation_time = None
                         punch_animation_type = None
                         punch_hit_applied = False
@@ -837,7 +869,10 @@ def main() -> None:
                         camera_x = 0.0
                         player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
                         stage_background_rect.left = 0
-                    elif chosen_character == 0:
+                    elif (
+                        chosen_character == 0
+                        and player_damage_animation_time is None
+                    ):
                         if is_punch_key(event):
                             if not punch_key_down:
                                 punch_key_down = True
@@ -1216,11 +1251,20 @@ def main() -> None:
                             >= ENEMY_ATTACK_HIT_FRAME
                             / ENEMY_ATTACK_ANIMATION_FPS
                         ):
-                            apply_enemy_attack_damage(
+                            if apply_enemy_attack_damage(
                                 enemy,
                                 player_rect.bottom,
                                 health_bar,
-                            )
+                            ):
+                                player_damage_animation_time = 0.0
+                                player_damage_facing_left = (
+                                    horizontal_distance > 0
+                                )
+                                movement_direction = 0
+                                punch_animation_time = None
+                                punch_animation_type = None
+                                punch_hit_applied = False
+                                queued_punch_animations.clear()
                         if enemy.attack_time >= (
                             ENEMY_ATTACK_FRAME_COUNT
                             / ENEMY_ATTACK_ANIMATION_FPS
@@ -1417,7 +1461,23 @@ def main() -> None:
 
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
-                if punch_frame_index is not None:
+                if player_damage_animation_time is not None:
+                    damage_frame_index = min(
+                        int(
+                            player_damage_animation_time
+                            * PLAYER_DAMAGE_ANIMATION_FPS
+                        ),
+                        PLAYER_DAMAGE_FRAME_COUNT - 1,
+                    )
+                    damage_frames = (
+                        player_damage_frames_left
+                        if player_damage_facing_left
+                        else player_damage_frames_right
+                    )
+                    player_image = damage_frames[damage_frame_index]
+                    player_draw_rect = player_image.get_rect()
+                    player_draw_rect.midbottom = player_rect.midbottom
+                elif punch_frame_index is not None:
                     player_image = punch_frames_for_display[int(facing_left)][
                         punch_frame_index
                     ]
