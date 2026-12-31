@@ -35,9 +35,15 @@ class EnemyManager:
             enemy for enemy in self.enemies if not enemy.death_animation_finished
         ]
 
-    def has_encounter_enemies(self, encounter_id: int) -> bool:
+    def has_encounter_enemies(
+        self,
+        stage_index: int,
+        encounter_id: int,
+    ) -> bool:
         return any(
-            enemy.encounter_id == encounter_id for enemy in self.enemies
+            enemy.stage_index == stage_index
+            and enemy.encounter_id == encounter_id
+            for enemy in self.enemies
         )
 
     def reset(self) -> None:

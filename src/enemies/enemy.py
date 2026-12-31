@@ -27,6 +27,7 @@ class Enemy:
     death_animation_time: float | None = None
     health: int = ENEMY_01_HEALTH
     encounter_id: int = 0
+    stage_index: int = 0
     enemy_type: str = "enemy_01"
 
     @property

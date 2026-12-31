@@ -3,6 +3,11 @@ from src.enemies.spawn_manager import (
     Encounter,
     SpawnPoint,
 )
+from levels.level_01.stage_02_enemies import (
+    STAGE_02_ENCOUNTERS,
+    STAGE_02_SPAWN_POINTS,
+    STAGE_02_SPAWN_REFERENCE_WIDTH,
+)
 
 
 PLAYER_SPAWN_REFERENCE_X = 66
@@ -58,4 +63,20 @@ LEVEL_01_ENCOUNTERS = (
             "upper_far",
         ),
     ),
+)
+
+LEVEL_01_STAGE_ENEMY_CONFIGS = (
+    (
+        ENEMY_01_SPAWN_POINTS,
+        LEVEL_01_ENCOUNTERS,
+        SPAWN_POINT_REFERENCE_WIDTH,
+    ),
+    (
+        STAGE_02_SPAWN_POINTS,
+        STAGE_02_ENCOUNTERS,
+        STAGE_02_SPAWN_REFERENCE_WIDTH,
+    ),
+    None,
+    None,
+    None,
 )

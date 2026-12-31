@@ -1,3 +1,4 @@
+import math
 import random
 from pathlib import Path
 
@@ -5,14 +6,13 @@ import pygame
 
 from config import FPS, GAME_TITLE, SCREEN_HEIGHT, SCREEN_WIDTH
 from levels.level_01.enemies import (
-    ENEMY_01_SPAWN_POINTS,
-    LEVEL_01_ENCOUNTERS,
+    LEVEL_01_STAGE_ENEMY_CONFIGS,
     PLAYER_SPAWN_REFERENCE_X,
-    SPAWN_POINT_REFERENCE_WIDTH,
 )
 from levels.level_01.level import LEVEL_01_STAGE_BACKGROUNDS
-from src.enemies import Enemy, EnemyManager, SpawnManager
+from src.enemies import EnemyManager
 from src.ui.health_bar import HealthBar
+from src.world import LevelManager, StageDefinition
 
 
 MENU_OPTIONS = ("Iniciar partida", "Ajustes")
@@ -344,13 +344,42 @@ def load_menu_background() -> tuple[pygame.Surface, pygame.Rect]:
     return load_background(MENU_BACKGROUND_PATH)
 
 
-def load_stage_background() -> tuple[pygame.Surface, pygame.Rect]:
-    image_path = LEVEL_01_STAGE_BACKGROUNDS[0]
-    if image_path is None:
-        raise ValueError("El nivel 1 no tiene un fondo para su primera etapa.")
+def load_stage_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
     background, background_rect = load_background(image_path)
     background_rect.left = 0
     return background, background_rect
+
+
+def draw_exit_indicator(
+    screen: pygame.Surface,
+    world_x: float,
+    camera_x: float,
+    animation_time: float,
+    font: pygame.font.Font,
+) -> None:
+    screen_x = round(world_x - camera_x + math.sin(animation_time * 5) * 5)
+    arrow_y = SCREEN_HEIGHT - 210
+    color = (255, 205, 65)
+    label = font.render("GO", True, color)
+    screen.blit(
+        label,
+        label.get_rect(center=(screen_x - 8, arrow_y - 18)),
+    )
+    pygame.draw.rect(
+        screen,
+        color,
+        pygame.Rect(screen_x - 42, arrow_y + 7, 28, 7),
+        border_radius=3,
+    )
+    pygame.draw.polygon(
+        screen,
+        color,
+        (
+            (screen_x - 16, arrow_y),
+            (screen_x + 2, arrow_y + 10),
+            (screen_x - 16, arrow_y + 21),
+        ),
+    )
 
 
 def remove_connected_background(
@@ -581,7 +610,36 @@ def main() -> None:
         game_over_image,
         (SCREEN_WIDTH, SCREEN_HEIGHT),
     )
-    stage_background, stage_background_rect = load_stage_background()
+    if len(LEVEL_01_STAGE_BACKGROUNDS) != len(LEVEL_01_STAGE_ENEMY_CONFIGS):
+        raise ValueError("Faltan datos de enemigos para alguna etapa del nivel.")
+    stage_definitions = []
+    for stage_index, (background_path, enemy_config) in enumerate(
+        zip(LEVEL_01_STAGE_BACKGROUNDS, LEVEL_01_STAGE_ENEMY_CONFIGS)
+    ):
+        if background_path is None:
+            if any(
+                path is not None
+                for path in LEVEL_01_STAGE_BACKGROUNDS[stage_index + 1 :]
+            ):
+                raise ValueError("Las etapas del nivel deben estar en orden.")
+            break
+        if enemy_config is None:
+            raise ValueError(
+                f"La etapa {stage_index + 1} no tiene encuentros configurados."
+            )
+        stage_background, stage_rect = load_stage_background(background_path)
+        spawn_points, encounters, reference_width = enemy_config
+        stage_definitions.append(
+            StageDefinition(
+                f"Etapa {stage_index + 1}",
+                stage_background,
+                stage_rect.top,
+                spawn_points,
+                encounters,
+                reference_width,
+            )
+        )
+    level_manager = LevelManager(tuple(stage_definitions))
     walk_frames = load_walk_frames()
     player_collision_bounds = walk_frames[0].get_bounding_rect()
     for frame in walk_frames[1:]:
@@ -756,9 +814,9 @@ def main() -> None:
     player_spawn_x = max(
         0,
         round(
-            stage_background.get_width()
+            level_manager.stages[0].background.get_width()
             * PLAYER_SPAWN_REFERENCE_X
-            / SPAWN_POINT_REFERENCE_WIDTH
+            / level_manager.stages[0].reference_width
             - player_rect.width / 2
         ),
     )
@@ -782,14 +840,18 @@ def main() -> None:
     punch_key_down = False
     punch_key_code: int | None = None
     enemy_manager = EnemyManager()
-    spawn_manager = SpawnManager(
-        LEVEL_01_ENCOUNTERS,
-        ENEMY_01_SPAWN_POINTS,
-        stage_width=stage_background.get_width(),
-        enemy_width=enemy_width,
-        player_width=player_collision_bounds.width,
-        lane_positions=LANE_POSITIONS,
-    )
+    spawn_managers = [
+        level_manager.create_spawn_manager(
+            stage_index,
+            enemy_width=enemy_width,
+            player_width=player_collision_bounds.width,
+            lane_positions=LANE_POSITIONS,
+        )
+        for stage_index in range(level_manager.stage_count)
+    ]
+    current_stage_index = 0
+    go_indicator_time = 0.0
+    go_indicator_font = pygame.font.SysFont("arial", 30, bold=True)
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -851,6 +913,7 @@ def main() -> None:
     def reset_map_state() -> None:
         nonlocal camera_x
         nonlocal current_lane
+        nonlocal current_stage_index
         nonlocal facing_left
         nonlocal game_over_countdown
         nonlocal game_over_countdown_elapsed
@@ -881,7 +944,8 @@ def main() -> None:
         punch_key_down = False
         punch_key_code = None
         enemy_manager.reset()
-        spawn_manager.reset()
+        for stage_spawn_manager in spawn_managers:
+            stage_spawn_manager.reset()
         health_bar.reset()
         facing_left = False
         current_lane = 1
@@ -891,12 +955,13 @@ def main() -> None:
         player_x = float(player_spawn_x)
         camera_x = 0.0
         player_rect.bottomleft = (player_spawn_x, SCREEN_HEIGHT - 20)
-        stage_background_rect.left = 0
+        current_stage_index = 0
         game_over_countdown = GAME_OVER_COUNTDOWN_START
         game_over_countdown_elapsed = 0.0
 
     while running:
         delta_time = clock.tick(FPS) / 1000
+        go_indicator_time += delta_time
         health_bar.update(delta_time)
         if current_screen == "game_over":
             (
@@ -1245,9 +1310,22 @@ def main() -> None:
                             punch_hit_applied = False
 
                 if punch_frame_index is None:
-                    max_player_x = (
-                        stage_background.get_width() - player_rect.width
+                    active_spawn_manager = spawn_managers[current_stage_index]
+                    exit_unlocked = level_manager.can_exit_stage(
+                        current_stage_index,
+                        active_spawn_manager,
+                        enemy_manager,
                     )
+                    max_player_x = level_manager.world_width - player_rect.width
+                    if (
+                        current_stage_index + 1 < level_manager.stage_count
+                        and not exit_unlocked
+                    ):
+                        max_player_x = min(
+                            max_player_x,
+                            level_manager.stage_end(current_stage_index)
+                            - player_rect.width,
+                        )
                     next_player_x = max(
                         0,
                         min(
@@ -1289,6 +1367,7 @@ def main() -> None:
                             )
                     horizontal_movement = next_player_x != player_x
                     player_x = next_player_x
+                    current_stage_index = level_manager.stage_index_at(player_x)
                 else:
                     horizontal_movement = False
                     lane_movement = False
@@ -1308,13 +1387,12 @@ def main() -> None:
                 )
                 max_camera_x = max(
                     0,
-                    stage_background.get_width() - SCREEN_WIDTH,
+                    level_manager.world_width - SCREEN_WIDTH,
                 )
                 camera_x = max(
                     0.0,
                     min(player_x - SCREEN_WIDTH * 0.45, max_camera_x),
                 )
-                stage_background_rect.left = -round(camera_x)
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
                 for enemy in enemy_manager.enemies:
@@ -1528,12 +1606,13 @@ def main() -> None:
                         enemy.x != previous_x
                         or enemy.lane_bottom != previous_lane
                     )
+                    enemy_min_x = level_manager.stage_start(enemy.stage_index)
+                    enemy_max_x = (
+                        level_manager.stage_end(enemy.stage_index) - enemy_width
+                    )
                     enemy.x = max(
-                        0.0,
-                        min(
-                            enemy.x,
-                            stage_background.get_width() - enemy_width,
-                        ),
+                        enemy_min_x,
+                        min(enemy.x, enemy_max_x),
                     )
                     if enemy.is_moving:
                         enemy.animation_time += delta_time
@@ -1546,15 +1625,28 @@ def main() -> None:
                         + player_collision_bounds.left
                         + player_collision_bounds.width / 2
                     )
-                    spawn_manager.update(
+                    spawn_managers[current_stage_index].update(
                         delta_time,
                         enemy_manager,
                         player_center_x,
                     )
             else:
-                stage_background_rect.left = 0
+                camera_x = 0.0
 
-            screen.blit(stage_background, stage_background_rect)
+            level_manager.draw(screen, camera_x)
+            active_spawn_manager = spawn_managers[current_stage_index]
+            if level_manager.can_exit_stage(
+                current_stage_index,
+                active_spawn_manager,
+                enemy_manager,
+            ):
+                draw_exit_indicator(
+                    screen,
+                    level_manager.stage_end(current_stage_index) - 55,
+                    camera_x,
+                    go_indicator_time,
+                    go_indicator_font,
+                )
             if chosen_character == 0:
                 if player_death_animation_time is not None:
                     death_frame_index = min(
@@ -1728,10 +1820,14 @@ def main() -> None:
                 health_bar.draw(screen)
 
             stage_title = font.render(
-                "Nivel 1 - Etapa 1", True, (255, 255, 255)
+                f"Nivel 1 - Etapa {current_stage_index + 1}",
+                True,
+                (255, 255, 255),
             )
             stage_title_shadow = font.render(
-                "Nivel 1 - Etapa 1", True, (0, 0, 0)
+                f"Nivel 1 - Etapa {current_stage_index + 1}",
+                True,
+                (0, 0, 0),
             )
             title_rect = stage_title.get_rect(topleft=(24, 20))
             screen.blit(stage_title_shadow, title_rect.move(2, 2))

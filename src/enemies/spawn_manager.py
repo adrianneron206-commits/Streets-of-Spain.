@@ -55,6 +55,8 @@ class SpawnManager:
         player_width: int,
         lane_positions: Mapping[int, int],
         reference_width: int = SPAWN_POINT_REFERENCE_WIDTH,
+        world_offset: int = 0,
+        stage_index: int = 0,
         start_delay: float = DEFAULT_ENCOUNTER_START_DELAY,
         encounter_break: float = DEFAULT_ENCOUNTER_BREAK,
         minimum_clearance: int = DEFAULT_MINIMUM_SPAWN_CLEARANCE,
@@ -67,7 +69,13 @@ class SpawnManager:
             )
         if reference_width <= 0:
             raise ValueError("El ancho de referencia debe ser positivo.")
-        if start_delay < 0 or encounter_break < 0 or minimum_clearance < 0:
+        if (
+            world_offset < 0
+            or stage_index < 0
+            or start_delay < 0
+            or encounter_break < 0
+            or minimum_clearance < 0
+        ):
             raise ValueError("Los tiempos y distancias no pueden ser negativos.")
 
         self._encounters = encounters
@@ -81,6 +89,8 @@ class SpawnManager:
         self._player_width = player_width
         self._lane_positions = lane_positions
         self._reference_width = reference_width
+        self._world_offset = world_offset
+        self._stage_index = stage_index
         self._start_delay = start_delay
         self._encounter_break = encounter_break
         self._minimum_clearance = minimum_clearance
@@ -121,7 +131,10 @@ class SpawnManager:
             return
 
         if self._phase == "clearing":
-            if enemy_manager.has_encounter_enemies(self._encounter_index):
+            if enemy_manager.has_encounter_enemies(
+                self._stage_index,
+                self._encounter_index,
+            ):
                 return
             self._phase = "intermission"
             self._timer = self._encounter_break
@@ -157,13 +170,15 @@ class SpawnManager:
                 / self._reference_width
             )
             left = center_x - self._enemy_width // 2
-            direction = 1 if player_center_x > center_x else -1
+            world_center_x = self._world_offset + center_x
+            direction = 1 if player_center_x > world_center_x else -1
             enemy_manager.spawn(
                 Enemy(
-                    float(left),
+                    float(self._world_offset + left),
                     float(self._lane_positions[point.lane]),
                     direction,
                     encounter_id=self._encounter_index,
+                    stage_index=self._stage_index,
                     enemy_type=encounter.enemy_types[self._spawn_index],
                 )
             )
@@ -202,7 +217,10 @@ class SpawnManager:
             left = center_x - self._enemy_width // 2
             if left < 0 or left + self._enemy_width > self._stage_width:
                 continue
-            if abs(center_x - player_center_x) < minimum_distance:
+            if (
+                abs(self._world_offset + center_x - player_center_x)
+                < minimum_distance
+            ):
                 continue
             return point
         return None

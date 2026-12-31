@@ -69,6 +69,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/bosses/`: recursos de los jefes finales.
 - `images/backgrounds/`: fondos para calles, pueblos, bares e interiores.
 - `images/backgrounds/streets/level_01_stage_01.png`: escenario de la primera etapa del nivel 1.
+- `images/backgrounds/streets/level_01_stage_02.png`: escenario de la segunda etapa del nivel 1, conectado a continuación de la primera.
 - `images/objects/`: armas, comida y decoración.
 - `images/effects/`: efectos visuales de golpes y habilidades.
 - `images/ui/`: elementos de la interfaz.
@@ -89,7 +90,7 @@ Contiene los módulos principales del videojuego:
 | `twins/` | Comportamiento y ataques de los gemelos. |
 | `bosses/` | Jefes finales y sus comportamientos. |
 | `combat/` | Ataques, zonas de impacto y gestión del daño. |
-| `world/` | Niveles, mapas y colisiones. |
+| `world/` | Secuencia de etapas, coordenadas del mundo, cámara visual y condiciones de salida (`level_manager.py`). |
 | `camera/` | Movimiento de la cámara durante la partida. |
 | `objects/` | Objetos que aparecen en los escenarios y se pueden recoger. |
 | `systems/` | Sistemas generales de vida, puntuación, animación y guardado. |
