@@ -1,11 +1,17 @@
 import random
-from dataclasses import dataclass
 from pathlib import Path
 
 import pygame
 
 from config import FPS, GAME_TITLE, SCREEN_HEIGHT, SCREEN_WIDTH
+from levels.level_01.enemies import (
+    ENEMY_01_SPAWN_POINTS,
+    LEVEL_01_ENCOUNTERS,
+    PLAYER_SPAWN_REFERENCE_X,
+    SPAWN_POINT_REFERENCE_WIDTH,
+)
 from levels.level_01.level import LEVEL_01_STAGE_BACKGROUNDS
+from src.enemies import Enemy, EnemyManager, SpawnManager
 from src.ui.health_bar import HealthBar
 
 
@@ -180,10 +186,7 @@ ENEMY_ATTACK_ANIMATION_FPS = 10
 ENEMY_HIT_ANIMATION_FPS = 10
 ENEMY_DEATH_FRAME_COUNT = 8
 ENEMY_DEATH_ANIMATION_FPS = ENEMY_HIT_ANIMATION_FPS
-ENEMY_DEATH_ANIMATION_DURATION = 2.0
 ENEMY_ATTACK_HIT_FRAME = 2
-ENEMY_ATTACK_DAMAGE = 15
-ENEMY_01_HEALTH = 4
 PLAYER_DAMAGE_FRAME_COUNT = 8
 PLAYER_DAMAGE_ANIMATION_FPS = 10
 PLAYER_DEATH_FRAME_COUNT = 8
@@ -207,31 +210,6 @@ LANE_POSITIONS = {
     2: SCREEN_HEIGHT - 125,
 }
 LANE_CHANGE_SPEED = 120
-MAX_ACTIVE_ENEMIES = 3
-ENEMY_SPAWN_INTERVAL = (2.0, 5.0)
-
-
-@dataclass
-class MapEnemy:
-    x: float
-    lane_bottom: float
-    direction: int
-    animation_time: float = 0.0
-    behavior: str = "approach"
-    behavior_timer: float = 0.0
-    target_lane_bottom: int | None = None
-    retreating: bool = False
-    is_moving: bool = False
-    attack_animation: int | None = None
-    attack_direction: int | None = None
-    attack_time: float = 0.0
-    attack_cooldown: float = 0.0
-    attack_damage_applied: bool = False
-    queued_attacks: tuple[int, ...] = ()
-    hit_animation_time: float | None = None
-    hit_facing_left: bool = True
-    death_animation_time: float | None = None
-    health: int = ENEMY_01_HEALTH
 
 
 def choose_enemy_behavior() -> str:
@@ -334,43 +312,6 @@ def enemy_attack_hits_player(
         player_width,
         enemy_width,
         ACTOR_COLLISION_OVERLAP,
-    )
-
-
-def apply_enemy_attack_damage(
-    enemy: MapEnemy,
-    player_lane_bottom: int,
-    health_bar: HealthBar,
-) -> bool:
-    if enemy.attack_damage_applied:
-        return False
-    enemy.attack_damage_applied = True
-    if round(enemy.lane_bottom) != player_lane_bottom:
-        return False
-    health_bar.take_damage(ENEMY_ATTACK_DAMAGE)
-    return True
-
-
-def apply_player_punch_damage(enemy: MapEnemy) -> None:
-    if enemy.health <= 0:
-        return
-    enemy.health -= 1
-    enemy.attack_animation = None
-    enemy.attack_direction = None
-    enemy.attack_time = 0.0
-    enemy.attack_damage_applied = False
-    enemy.queued_attacks = ()
-    if enemy.health == 0:
-        enemy.death_animation_time = 0.0
-        enemy.hit_animation_time = None
-    else:
-        enemy.hit_animation_time = 0.0
-
-
-def enemy_death_animation_finished(enemy: MapEnemy) -> bool:
-    return (
-        enemy.death_animation_time is not None
-        and enemy.death_animation_time >= ENEMY_DEATH_ANIMATION_DURATION
     )
 
 
@@ -812,8 +753,17 @@ def main() -> None:
         pygame.transform.flip(frame, True, False)
         for frame in enemy_death_left_frames
     ]
-    player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
-    player_x = float(player_rect.x)
+    player_spawn_x = max(
+        0,
+        round(
+            stage_background.get_width()
+            * PLAYER_SPAWN_REFERENCE_X
+            / SPAWN_POINT_REFERENCE_WIDTH
+            - player_rect.width / 2
+        ),
+    )
+    player_rect.bottomleft = (player_spawn_x, SCREEN_HEIGHT - 20)
+    player_x = float(player_spawn_x)
     current_lane = 1
     player_lane_y = float(LANE_POSITIONS[current_lane])
     target_lane_y = player_lane_y
@@ -831,8 +781,15 @@ def main() -> None:
     queued_punch_animations: list[str] = []
     punch_key_down = False
     punch_key_code: int | None = None
-    enemies: list[MapEnemy] = []
-    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
+    enemy_manager = EnemyManager()
+    spawn_manager = SpawnManager(
+        LEVEL_01_ENCOUNTERS,
+        ENEMY_01_SPAWN_POINTS,
+        stage_width=stage_background.get_width(),
+        enemy_width=enemy_width,
+        player_width=player_collision_bounds.width,
+        lane_positions=LANE_POSITIONS,
+    )
     font = pygame.font.SysFont("arial", 32, bold=True)
     gap = 80
     option_rects = []
@@ -894,7 +851,6 @@ def main() -> None:
     def reset_map_state() -> None:
         nonlocal camera_x
         nonlocal current_lane
-        nonlocal enemy_spawn_timer
         nonlocal facing_left
         nonlocal game_over_countdown
         nonlocal game_over_countdown_elapsed
@@ -924,17 +880,17 @@ def main() -> None:
         queued_punch_animations.clear()
         punch_key_down = False
         punch_key_code = None
-        enemies.clear()
-        enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
+        enemy_manager.reset()
+        spawn_manager.reset()
         health_bar.reset()
         facing_left = False
         current_lane = 1
         player_lane_y = float(LANE_POSITIONS[current_lane])
         target_lane_y = player_lane_y
         walk_animation_time = 0.0
-        player_x = 0.0
+        player_x = float(player_spawn_x)
         camera_x = 0.0
-        player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
+        player_rect.bottomleft = (player_spawn_x, SCREEN_HEIGHT - 20)
         stage_background_rect.left = 0
         game_over_countdown = GAME_OVER_COUNTDOWN_START
         game_over_countdown_elapsed = 0.0
@@ -1226,8 +1182,6 @@ def main() -> None:
             punch_frame_index = None
             punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
-                if player_death_animation_time is None:
-                    enemy_spawn_timer -= delta_time
                 if punch_animation_time is not None:
                     assert punch_animation_type is not None
                     punch_frames_for_display = punch_animations[
@@ -1258,7 +1212,7 @@ def main() -> None:
                             + player_collision_bounds.left
                             + player_collision_bounds.width / 2
                         )
-                        for enemy in enemies:
+                        for enemy in enemy_manager.enemies:
                             if enemy.health <= 0:
                                 continue
                             enemy_rect = enemy_image.get_rect(
@@ -1274,7 +1228,7 @@ def main() -> None:
                                 enemy.hit_facing_left = (
                                     player_center_x < enemy_rect.centerx
                                 )
-                                apply_player_punch_damage(enemy)
+                                enemy.take_punch()
                         punch_hit_applied = True
                     if punch_animation_time >= (
                         len(punch_frames_for_display[0]) / PUNCH_ANIMATION_FPS
@@ -1313,7 +1267,7 @@ def main() -> None:
                             player_lane_y - LANE_CHANGE_SPEED * delta_time,
                         )
                     lane_movement = player_lane_y != target_lane_y
-                    for enemy in enemies:
+                    for enemy in enemy_manager.enemies:
                         if (
                             enemy.health > 0
                             and round(enemy.lane_bottom) == round(player_lane_y)
@@ -1363,11 +1317,10 @@ def main() -> None:
                 stage_background_rect.left = -round(camera_x)
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
-                for enemy in enemies:
+                for enemy in enemy_manager.enemies:
                     if player_death_animation_time is not None:
                         continue
                     if enemy.death_animation_time is not None:
-                        enemy.death_animation_time += delta_time
                         continue
                     enemy.attack_cooldown = max(
                         0.0,
@@ -1402,7 +1355,7 @@ def main() -> None:
                             >= ENEMY_ATTACK_HIT_FRAME
                             / ENEMY_ATTACK_ANIMATION_FPS
                         ):
-                            if apply_enemy_attack_damage(
+                            if enemy_manager.apply_attack_damage(
                                 enemy,
                                 player_rect.bottom,
                                 health_bar,
@@ -1575,49 +1528,29 @@ def main() -> None:
                         enemy.x != previous_x
                         or enemy.lane_bottom != previous_lane
                     )
+                    enemy.x = max(
+                        0.0,
+                        min(
+                            enemy.x,
+                            stage_background.get_width() - enemy_width,
+                        ),
+                    )
                     if enemy.is_moving:
                         enemy.animation_time += delta_time
                     else:
                         enemy.animation_time = 0.0
-                enemies[:] = [
-                    enemy
-                    for enemy in enemies
-                    if enemy.x + enemy_width > camera_x
-                    and enemy.x < camera_x + SCREEN_WIDTH
-                    and enemy.x < stage_background.get_width()
-                    and not enemy_death_animation_finished(enemy)
-                ]
-                if (
-                    player_death_animation_time is None
-                    and enemy_spawn_timer <= 0
-                ):
-                    spawn_min_x = camera_x
-                    spawn_max_x = min(
-                        camera_x + SCREEN_WIDTH - enemy_width,
-                        stage_background.get_width() - enemy_width,
+                if player_death_animation_time is None:
+                    enemy_manager.update(delta_time)
+                    player_center_x = (
+                        player_x
+                        + player_collision_bounds.left
+                        + player_collision_bounds.width / 2
                     )
-                    left_spawn_max = min(
-                        spawn_max_x,
-                        player_x - enemy_width - 80,
+                    spawn_manager.update(
+                        delta_time,
+                        enemy_manager,
+                        player_center_x,
                     )
-                    right_spawn_min = max(
-                        spawn_min_x,
-                        player_x + player_rect.width + 80,
-                    )
-                    spawn_options = []
-                    if spawn_min_x <= left_spawn_max:
-                        spawn_options.append((spawn_min_x, left_spawn_max))
-                    if right_spawn_min <= spawn_max_x:
-                        spawn_options.append((right_spawn_min, spawn_max_x))
-                    if len(enemies) < MAX_ACTIVE_ENEMIES and spawn_options:
-                        enemies.append(
-                            MapEnemy(
-                                random.uniform(*random.choice(spawn_options)),
-                                random.choice(tuple(LANE_POSITIONS.values())),
-                                random.choice((-1, 1)),
-                            )
-                        )
-                    enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
             else:
                 stage_background_rect.left = 0
 
@@ -1665,7 +1598,7 @@ def main() -> None:
                     player_image = animation_frames[frame_index]
                     player_draw_rect = player_rect
                 actor_sprites = []
-                for enemy in enemies:
+                for enemy in enemy_manager.enemies:
                     enemy_rect = enemy_image.get_rect()
                     enemy_rect.x = round(enemy.x - camera_x)
                     enemy_rect.bottom = round(enemy.lane_bottom)

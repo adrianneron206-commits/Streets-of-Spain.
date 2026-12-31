@@ -85,7 +85,7 @@ Contiene los módulos principales del videojuego:
 | Carpeta | Función |
 | --- | --- |
 | `player/` | Movimiento, animaciones y estadísticas del jugador. |
-| `enemies/` | Enemigos normales, inteligencia artificial y aparición de enemigos. |
+| `enemies/` | Modelo y ciclo de vida (`enemy.py`, `enemy_manager.py`) y encuentros temporizados (`spawn_manager.py`). |
 | `twins/` | Comportamiento y ataques de los gemelos. |
 | `bosses/` | Jefes finales y sus comportamientos. |
 | `combat/` | Ataques, zonas de impacto y gestión del daño. |
