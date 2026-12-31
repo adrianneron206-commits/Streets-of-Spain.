@@ -73,6 +73,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/effects/`: efectos visuales de golpes y habilidades.
 - `images/ui/`: elementos de la interfaz.
 - `images/menus/`: recursos visuales de los menús.
+- `images/menus/game_over.png`: pantalla de Game Over; cuenta de 9 a 0 y reinicia el nivel automáticamente, o antes con Espacio/Enter.
 - `sounds/`: música y efectos, organizados en `music/`, `player/`, `enemies/`, `combat/` y `environment/`.
 - `sounds/music/menu_music.mp3`: música en bucle del menú principal; se detiene al iniciar partida.
 - `fonts/`: tipografías utilizadas en el juego.

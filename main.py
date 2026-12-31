@@ -18,6 +18,13 @@ MENU_BACKGROUND_PATH = (
     / "menus"
     / "menu_background.png"
 )
+GAME_OVER_IMAGE_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "menus"
+    / "game_over.png"
+)
 MENU_MUSIC_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -181,6 +188,9 @@ PLAYER_DAMAGE_FRAME_COUNT = 8
 PLAYER_DAMAGE_ANIMATION_FPS = 10
 PLAYER_DEATH_FRAME_COUNT = 8
 PLAYER_DEATH_ANIMATION_FPS = 10
+GAME_OVER_COUNTDOWN_START = 9
+GAME_OVER_COUNTDOWN_INTERVAL = 1.0
+GAME_OVER_COUNTER_SOURCE_RECT = (724, 495, 38, 38)
 PUNCH_ANIMATION_FPS = 10
 PLAYER_PUNCH_HIT_FRAME = 2
 PLAYER_SPEED = 150
@@ -362,6 +372,20 @@ def enemy_death_animation_finished(enemy: MapEnemy) -> bool:
         enemy.death_animation_time is not None
         and enemy.death_animation_time >= ENEMY_DEATH_ANIMATION_DURATION
     )
+
+
+def advance_game_over_countdown(
+    countdown: int,
+    elapsed: float,
+    delta_time: float,
+) -> tuple[int, float, bool]:
+    elapsed += delta_time
+    while elapsed >= GAME_OVER_COUNTDOWN_INTERVAL:
+        if countdown == 0:
+            return countdown, elapsed - GAME_OVER_COUNTDOWN_INTERVAL, True
+        countdown -= 1
+        elapsed -= GAME_OVER_COUNTDOWN_INTERVAL
+    return countdown, elapsed, False
 
 
 def load_background(image_path: Path) -> tuple[pygame.Surface, pygame.Rect]:
@@ -591,6 +615,31 @@ def main() -> None:
     pygame.mixer.music.play(-1)
 
     background, background_rect = load_menu_background()
+    game_over_image = pygame.image.load(GAME_OVER_IMAGE_PATH).convert()
+    game_over_counter_source_rect = pygame.Rect(
+        GAME_OVER_COUNTER_SOURCE_RECT
+    )
+    pygame.draw.rect(
+        game_over_image,
+        (0, 0, 0),
+        game_over_counter_source_rect,
+    )
+    game_over_counter_center = (
+        round(
+            game_over_counter_source_rect.centerx
+            * SCREEN_WIDTH
+            / game_over_image.get_width()
+        ),
+        round(
+            game_over_counter_source_rect.centery
+            * SCREEN_HEIGHT
+            / game_over_image.get_height()
+        ),
+    )
+    game_over_background = pygame.transform.smoothscale(
+        game_over_image,
+        (SCREEN_WIDTH, SCREEN_HEIGHT),
+    )
     stage_background, stage_background_rect = load_stage_background()
     walk_frames = load_walk_frames()
     player_collision_bounds = walk_frames[0].get_bounding_rect()
@@ -803,6 +852,11 @@ def main() -> None:
     character_font = pygame.font.SysFont("arial", 30, bold=True)
     placeholder_font = pygame.font.SysFont("arial", 20)
     instruction_font = pygame.font.SysFont("arial", 20, bold=True)
+    game_over_countdown_font = pygame.font.SysFont(
+        "consolas",
+        30,
+        bold=True,
+    )
     card_width = 300
     card_height = 440
     card_gap = 32
@@ -834,15 +888,84 @@ def main() -> None:
     chosen_character = None
     current_screen = "main"
     running = True
+    game_over_countdown = GAME_OVER_COUNTDOWN_START
+    game_over_countdown_elapsed = 0.0
+
+    def reset_map_state() -> None:
+        nonlocal camera_x
+        nonlocal current_lane
+        nonlocal enemy_spawn_timer
+        nonlocal facing_left
+        nonlocal game_over_countdown
+        nonlocal game_over_countdown_elapsed
+        nonlocal movement_direction
+        nonlocal player_damage_animation_time
+        nonlocal player_damage_facing_left
+        nonlocal player_death_animation_time
+        nonlocal player_death_facing_left
+        nonlocal player_lane_y
+        nonlocal player_x
+        nonlocal punch_animation_time
+        nonlocal punch_animation_type
+        nonlocal punch_hit_applied
+        nonlocal punch_key_code
+        nonlocal punch_key_down
+        nonlocal target_lane_y
+        nonlocal walk_animation_time
+
+        movement_direction = 0
+        player_damage_animation_time = None
+        player_damage_facing_left = False
+        player_death_animation_time = None
+        player_death_facing_left = False
+        punch_animation_time = None
+        punch_animation_type = None
+        punch_hit_applied = False
+        queued_punch_animations.clear()
+        punch_key_down = False
+        punch_key_code = None
+        enemies.clear()
+        enemy_spawn_timer = random.uniform(*ENEMY_SPAWN_INTERVAL)
+        health_bar.reset()
+        facing_left = False
+        current_lane = 1
+        player_lane_y = float(LANE_POSITIONS[current_lane])
+        target_lane_y = player_lane_y
+        walk_animation_time = 0.0
+        player_x = 0.0
+        camera_x = 0.0
+        player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
+        stage_background_rect.left = 0
+        game_over_countdown = GAME_OVER_COUNTDOWN_START
+        game_over_countdown_elapsed = 0.0
 
     while running:
         delta_time = clock.tick(FPS) / 1000
         health_bar.update(delta_time)
-        if player_death_animation_time is not None:
+        if current_screen == "game_over":
+            (
+                game_over_countdown,
+                game_over_countdown_elapsed,
+                countdown_finished,
+            ) = advance_game_over_countdown(
+                game_over_countdown,
+                game_over_countdown_elapsed,
+                delta_time,
+            )
+            if countdown_finished:
+                reset_map_state()
+                current_screen = "map"
+        elif player_death_animation_time is not None:
             player_death_animation_time = min(
                 player_death_animation_time + delta_time,
                 PLAYER_DEATH_FRAME_COUNT / PLAYER_DEATH_ANIMATION_FPS,
             )
+            if player_death_animation_time >= (
+                PLAYER_DEATH_FRAME_COUNT / PLAYER_DEATH_ANIMATION_FPS
+            ):
+                current_screen = "game_over"
+                game_over_countdown = GAME_OVER_COUNTDOWN_START
+                game_over_countdown_elapsed = 0.0
         elif player_damage_animation_time is not None:
             player_damage_animation_time += delta_time
             if player_damage_animation_time >= (
@@ -877,29 +1000,7 @@ def main() -> None:
                 elif current_screen == "map":
                     if event.key == pygame.K_ESCAPE:
                         current_screen = "characters"
-                        movement_direction = 0
-                        player_damage_animation_time = None
-                        player_death_animation_time = None
-                        punch_animation_time = None
-                        punch_animation_type = None
-                        punch_hit_applied = False
-                        queued_punch_animations.clear()
-                        punch_key_down = False
-                        punch_key_code = None
-                        enemies.clear()
-                        enemy_spawn_timer = random.uniform(
-                            *ENEMY_SPAWN_INTERVAL
-                        )
-                        health_bar.reset()
-                        facing_left = False
-                        current_lane = 1
-                        player_lane_y = float(LANE_POSITIONS[current_lane])
-                        target_lane_y = player_lane_y
-                        walk_animation_time = 0.0
-                        player_x = 0.0
-                        camera_x = 0.0
-                        player_rect.bottomleft = (0, SCREEN_HEIGHT - 20)
-                        stage_background_rect.left = 0
+                        reset_map_state()
                     elif (
                         chosen_character == 0
                         and player_damage_animation_time is None
@@ -942,6 +1043,10 @@ def main() -> None:
                         elif event.key == pygame.K_s:
                             current_lane = 1
                             target_lane_y = float(LANE_POSITIONS[current_lane])
+                elif current_screen == "game_over":
+                    if event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                        reset_map_state()
+                        current_screen = "map"
             elif event.type == pygame.KEYUP:
                 if punch_key_down and event.key == punch_key_code:
                     punch_key_down = False
@@ -1105,6 +1210,17 @@ def main() -> None:
                 instructions.get_rect(
                     center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30)
                 ),
+            )
+        elif current_screen == "game_over":
+            screen.blit(game_over_background, (0, 0))
+            countdown_label = game_over_countdown_font.render(
+                str(game_over_countdown),
+                False,
+                (255, 255, 255),
+            )
+            screen.blit(
+                countdown_label,
+                countdown_label.get_rect(center=game_over_counter_center),
             )
         else:
             punch_frame_index = None
