@@ -130,6 +130,44 @@ class EnemyAttackAnimationTests(unittest.TestCase):
                         and max(color[:3]) - min(color[:3]) <= 32
                     )
 
+    def test_enemy_death_animation_loads_eight_transparent_frames(self) -> None:
+        player_frames = main.load_walk_frames()
+        enemy_image = pygame.image.load(
+            main.ENEMY_01_BASIC_IMAGE_PATH
+        ).convert_alpha()
+        enemy_image = enemy_image.subsurface(
+            enemy_image.get_bounding_rect()
+        ).copy()
+        enemy_height = player_frames[0].get_bounding_rect().height
+        enemy_width = round(
+            enemy_image.get_width() * enemy_height / enemy_image.get_height()
+        )
+
+        frames = main.load_walk_frames(
+            main.ENEMY_01_DEATH_SHEET_PATH,
+            (enemy_width, enemy_height),
+            enemy_height,
+            frame_count=main.ENEMY_DEATH_FRAME_COUNT,
+            expand_width=True,
+            align_right=True,
+            background_color=(255, 255, 255),
+            scale_frames_uniformly=True,
+        )
+
+        self.assertEqual(len(frames), 8)
+        self.assertTrue(
+            all(frame.get_height() == enemy_height for frame in frames)
+        )
+        self.assertTrue(all(frame.get_at((0, 0)).a == 0 for frame in frames))
+        self.assertLess(
+            frames[6].get_bounding_rect().height,
+            frames[0].get_bounding_rect().height,
+        )
+        self.assertLessEqual(
+            max(frame.get_bounding_rect().width for frame in frames),
+            round(enemy_width * 1.5),
+        )
+
     def test_enemy_attack_sequence_is_randomly_a_single_hit_or_a_combo(self) -> None:
         with (
             patch.object(main.random, "random", return_value=0.25),

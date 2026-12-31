@@ -60,6 +60,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/enemies/enemy_01/enemy_01_idle_left.png` y `enemy_01_idle_right.png`: posturas de reposo del enemigo básico 1 mirando a izquierda/derecha.
 - `images/enemies/enemy_01/enemy_01_walk.png` y `enemy_01_walk_right.png`: animaciones de ocho fotogramas del enemigo básico 1 para caminar a izquierda y derecha.
 - `images/enemies/enemy_01/enemy_01_attacks.png`: dos animaciones de cinco fotogramas para los ataques del enemigo básico 1.
+- `images/enemies/enemy_01/enemy_01_death.png`: animación de muerte de ocho fotogramas; el enemigo cae tras cuatro puñetazos y desaparece a los dos segundos.
 - `images/player/portraits/`: retratos de los personajes en el menú de selección.
 - `images/enemies/`: enemigos normales, separados en `enemy_01/`, `enemy_02/`, `enemy_03/` y recursos compartidos en `common/`.
 - `images/twins/`: recursos de los dos gemelos.

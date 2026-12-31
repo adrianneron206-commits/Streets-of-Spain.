@@ -2,7 +2,13 @@ import unittest
 
 import pygame
 
-from main import MapEnemy, apply_enemy_attack_damage
+from main import (
+    ENEMY_01_HEALTH,
+    MapEnemy,
+    apply_enemy_attack_damage,
+    apply_player_punch_damage,
+    enemy_death_animation_finished,
+)
 from src.ui.health_bar import HealthBar
 
 
@@ -42,6 +48,30 @@ class EnemyDamageTests(unittest.TestCase):
 
         self.assertFalse(apply_enemy_attack_damage(enemy, 700, health_bar))
         self.assertEqual(health_bar.health, 300)
+
+    def test_enemy_01_dies_after_four_player_punches(self) -> None:
+        enemy = MapEnemy(100, 700, -1)
+
+        self.assertEqual(enemy.health, ENEMY_01_HEALTH)
+        for remaining_health in (3, 2, 1):
+            apply_player_punch_damage(enemy)
+            self.assertEqual(enemy.health, remaining_health)
+            self.assertIsNone(enemy.death_animation_time)
+            self.assertEqual(enemy.hit_animation_time, 0.0)
+
+        apply_player_punch_damage(enemy)
+        self.assertEqual(enemy.health, 0)
+        self.assertEqual(enemy.death_animation_time, 0.0)
+        self.assertIsNone(enemy.hit_animation_time)
+
+        enemy.death_animation_time = 1.99
+        self.assertFalse(enemy_death_animation_finished(enemy))
+        enemy.death_animation_time = 2.0
+        self.assertTrue(enemy_death_animation_finished(enemy))
+
+        apply_player_punch_damage(enemy)
+        self.assertEqual(enemy.health, 0)
+        self.assertEqual(enemy.death_animation_time, 2.0)
 
 
 if __name__ == "__main__":
