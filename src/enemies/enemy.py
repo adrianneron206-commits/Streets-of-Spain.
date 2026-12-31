@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 
 ENEMY_01_HEALTH = 4
+ENEMY_01_DISPLAY_NAME = "Amigo Sigarro"
 ENEMY_DEATH_ANIMATION_DURATION = 2.0
 
 

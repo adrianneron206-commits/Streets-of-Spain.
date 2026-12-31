@@ -52,7 +52,7 @@ class EnemyDamageTests(unittest.TestCase):
         )
         self.assertEqual(health_bar.health, 300)
 
-    def test_enemy_01_dies_after_four_player_punches(self) -> None:
+    def test_amigo_sigarro_dies_after_four_player_punches(self) -> None:
         enemy = Enemy(100, 700, -1)
 
         self.assertEqual(enemy.health, ENEMY_01_HEALTH)
