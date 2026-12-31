@@ -53,6 +53,7 @@ Contiene los recursos visuales y sonoros del videojuego:
 - `images/player/`: sprites del protagonista, organizados por animación: `idle/`, `walk/`, `run/`, `attack/`, `damage/` y `death/`.
 - `images/player/walk/el_xokas_walk.png` y `el_xokas_walk_left.png`: animaciones de cinco fotogramas para caminar a derecha/izquierda con D/A.
 - `images/player/damage/el_xokas_damage.png`: animación de ocho fotogramas que se reproduce cuando un enemigo daña a El Xokas.
+- `images/player/death/el_xokas_death.png`: animación de ocho fotogramas que se reproduce cuando la vida de El Xokas llega a cero.
 - `images/player/attack/el_xokas_punch.png`: animación de cinco fotogramas del puñetazo de El Xokas.
 - `images/player/attack/el_xokas_punch_2.png`: animación del segundo puñetazo, que se encadena al pulsar Ñ de nuevo durante el primero.
 - `images/player/attack/el_xokas_punch_3.png`: animación del tercer puñetazo, que se encadena con una tercera pulsación de Ñ durante el combo.

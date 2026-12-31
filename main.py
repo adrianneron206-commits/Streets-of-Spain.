@@ -49,6 +49,14 @@ PLAYER_DAMAGE_SHEET_PATH = (
     / "damage"
     / "el_xokas_damage.png"
 )
+PLAYER_DEATH_SHEET_PATH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "images"
+    / "player"
+    / "death"
+    / "el_xokas_death.png"
+)
 ENEMY_01_IDLE_LEFT_IMAGE_PATH = (
     Path(__file__).resolve().parent
     / "assets"
@@ -171,6 +179,8 @@ ENEMY_ATTACK_DAMAGE = 15
 ENEMY_01_HEALTH = 4
 PLAYER_DAMAGE_FRAME_COUNT = 8
 PLAYER_DAMAGE_ANIMATION_FPS = 10
+PLAYER_DEATH_FRAME_COUNT = 8
+PLAYER_DEATH_ANIMATION_FPS = 10
 PUNCH_ANIMATION_FPS = 10
 PLAYER_PUNCH_HIT_FRAME = 2
 PLAYER_SPEED = 150
@@ -604,6 +614,19 @@ def main() -> None:
         pygame.transform.flip(frame, True, False)
         for frame in player_damage_frames_left
     ]
+    player_death_frames_left = load_walk_frames(
+        PLAYER_DEATH_SHEET_PATH,
+        walk_frames[0].get_size(),
+        walk_frames[0].get_bounding_rect().height,
+        frame_count=PLAYER_DEATH_FRAME_COUNT,
+        expand_width=True,
+        background_color=(255, 255, 255),
+        scale_frames_uniformly=True,
+    )
+    player_death_frames_right = [
+        pygame.transform.flip(frame, True, False)
+        for frame in player_death_frames_left
+    ]
     for frame in walk_frames_left:
         player_collision_bounds.union_ip(frame.get_bounding_rect())
     punch_frames = load_walk_frames(
@@ -751,6 +774,8 @@ def main() -> None:
     facing_left = False
     player_damage_animation_time: float | None = None
     player_damage_facing_left = False
+    player_death_animation_time: float | None = None
+    player_death_facing_left = False
     punch_animation_time: float | None = None
     punch_animation_type: str | None = None
     punch_hit_applied = False
@@ -813,7 +838,12 @@ def main() -> None:
     while running:
         delta_time = clock.tick(FPS) / 1000
         health_bar.update(delta_time)
-        if player_damage_animation_time is not None:
+        if player_death_animation_time is not None:
+            player_death_animation_time = min(
+                player_death_animation_time + delta_time,
+                PLAYER_DEATH_FRAME_COUNT / PLAYER_DEATH_ANIMATION_FPS,
+            )
+        elif player_damage_animation_time is not None:
             player_damage_animation_time += delta_time
             if player_damage_animation_time >= (
                 PLAYER_DAMAGE_FRAME_COUNT / PLAYER_DAMAGE_ANIMATION_FPS
@@ -849,6 +879,7 @@ def main() -> None:
                         current_screen = "characters"
                         movement_direction = 0
                         player_damage_animation_time = None
+                        player_death_animation_time = None
                         punch_animation_time = None
                         punch_animation_type = None
                         punch_hit_applied = False
@@ -872,6 +903,7 @@ def main() -> None:
                     elif (
                         chosen_character == 0
                         and player_damage_animation_time is None
+                        and player_death_animation_time is None
                     ):
                         if is_punch_key(event):
                             if not punch_key_down:
@@ -1078,7 +1110,8 @@ def main() -> None:
             punch_frame_index = None
             punch_frames_for_display = punch_animations["normal"]
             if chosen_character == 0:
-                enemy_spawn_timer -= delta_time
+                if player_death_animation_time is None:
+                    enemy_spawn_timer -= delta_time
                 if punch_animation_time is not None:
                     assert punch_animation_type is not None
                     punch_frames_for_display = punch_animations[
@@ -1215,6 +1248,8 @@ def main() -> None:
                 player_rect.x = round(player_x - camera_x)
                 player_rect.bottom = round(player_lane_y)
                 for enemy in enemies:
+                    if player_death_animation_time is not None:
+                        continue
                     if enemy.death_animation_time is not None:
                         enemy.death_animation_time += delta_time
                         continue
@@ -1256,10 +1291,18 @@ def main() -> None:
                                 player_rect.bottom,
                                 health_bar,
                             ):
-                                player_damage_animation_time = 0.0
-                                player_damage_facing_left = (
-                                    horizontal_distance > 0
-                                )
+                                if health_bar.health <= 0:
+                                    player_death_animation_time = 0.0
+                                    player_death_facing_left = (
+                                        horizontal_distance > 0
+                                    )
+                                    player_damage_animation_time = None
+                                    target_lane_y = player_lane_y
+                                else:
+                                    player_damage_animation_time = 0.0
+                                    player_damage_facing_left = (
+                                        horizontal_distance > 0
+                                    )
                                 movement_direction = 0
                                 punch_animation_time = None
                                 punch_animation_type = None
@@ -1428,7 +1471,10 @@ def main() -> None:
                     and enemy.x < stage_background.get_width()
                     and not enemy_death_animation_finished(enemy)
                 ]
-                if enemy_spawn_timer <= 0:
+                if (
+                    player_death_animation_time is None
+                    and enemy_spawn_timer <= 0
+                ):
                     spawn_min_x = camera_x
                     spawn_max_x = min(
                         camera_x + SCREEN_WIDTH - enemy_width,
@@ -1461,7 +1507,23 @@ def main() -> None:
 
             screen.blit(stage_background, stage_background_rect)
             if chosen_character == 0:
-                if player_damage_animation_time is not None:
+                if player_death_animation_time is not None:
+                    death_frame_index = min(
+                        int(
+                            player_death_animation_time
+                            * PLAYER_DEATH_ANIMATION_FPS
+                        ),
+                        PLAYER_DEATH_FRAME_COUNT - 1,
+                    )
+                    death_frames = (
+                        player_death_frames_left
+                        if player_death_facing_left
+                        else player_death_frames_right
+                    )
+                    player_image = death_frames[death_frame_index]
+                    player_draw_rect = player_image.get_rect()
+                    player_draw_rect.midbottom = player_rect.midbottom
+                elif player_damage_animation_time is not None:
                     damage_frame_index = min(
                         int(
                             player_damage_animation_time

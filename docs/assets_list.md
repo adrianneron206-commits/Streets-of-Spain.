@@ -6,3 +6,4 @@
 | `assets/images/enemies/enemy_01/enemy_01_hit.png` | Ocho fotogramas de reacción al puñetazo para el enemigo básico 1. |
 | `assets/images/enemies/enemy_01/enemy_01_death.png` | Ocho fotogramas de muerte del enemigo básico 1. |
 | `assets/images/player/damage/el_xokas_damage.png` | Ocho fotogramas de reacción al daño de El Xokas. |
+| `assets/images/player/death/el_xokas_death.png` | Ocho fotogramas de muerte de El Xokas. |
